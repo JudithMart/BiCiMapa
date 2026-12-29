@@ -5,6 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:local": "vite --mode pruebas",
+    "bd:iniciar": "npx supabase@3 start",
+    "bd:detener": "npx supabase@3 stop",
+    "bd:reiniciar": "npx supabase@3 db reset --local",
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview"
