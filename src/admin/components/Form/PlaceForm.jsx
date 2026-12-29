@@ -2,7 +2,6 @@
 
 import ButtonPink from "../../../shared/components/ButtonPink";
 import { placeTypes } from "../../../config/placeTypes";
-import { uploadPlaceImage } from "../../../services/admin_places.service";
 import LocationSearch from "../Place/LocationSearch";
 import AdminLocationMap from "../Place/AdminLocationMap";
 
@@ -41,17 +40,16 @@ function PlaceForm({ form, setForm, onSave }) {
         <input
           type="file"
           accept="image/*"
-          onChange={async (e) => {
+          onChange={(e) => {
             const file = e.target.files[0];
 
             if (!file) return;
 
-            const imageUrl = await uploadPlaceImage(file);
-
+            // Vista previa local: la imagen se sube una sola vez, al guardar
             setForm({
               ...form,
               imagen: file,
-              imagen_url: imageUrl,
+              imagen_url: URL.createObjectURL(file),
             });
           }}
         />

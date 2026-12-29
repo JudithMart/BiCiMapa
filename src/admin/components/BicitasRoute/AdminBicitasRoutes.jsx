@@ -159,8 +159,13 @@ function AdminBicitasRoutes({ rutas }) {
     let values = { ...form };
 
     if (form.imagen) {
-      const imageUrl = await uploadPlaceImage(form.imagen);
-      values.imagen_url = imageUrl;
+      try {
+        values.imagen_url = await uploadPlaceImage(form.imagen);
+      } catch (error) {
+        console.error("Error al subir la imagen:", error);
+        alert("No se pudo subir la imagen, intenta de nuevo.");
+        return;
+      }
     }
 
     delete values.imagen;

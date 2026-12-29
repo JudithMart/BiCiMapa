@@ -11,7 +11,7 @@ export const getLugaresConPromociones = async () => {
     .select(
       `
     id,
-    lugar (
+    lugar!inner (
       id,
       nombre,
       imagen_url,
@@ -24,7 +24,11 @@ export const getLugaresConPromociones = async () => {
       )
     )
   `,)
-    .eq("activa", true);
+    .eq("activa", true)
+    .eq("lugar.activo", true);
+
+  if (error) return { places: [], error };
+
   const grouped = {};
 
   data.forEach((promo) => {
@@ -51,6 +55,7 @@ export const getPromocionesPorLugar = async (slug) => {
     .from("lugar")
     .select("id, nombre, slug, es_convenio")
     .eq("slug", slug)
+    .eq("activo", true)
     .maybeSingle();
 
   if (errorLugar || !lugar) {

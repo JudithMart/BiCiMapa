@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import QRScanner from "./QRScanner";
 import { QrCode } from "lucide-react";
 import { validarToken } from "../../services/visita.service";
@@ -16,6 +16,8 @@ function ValidationC({
   const [mensaje, setMensaje] = useState("");
   const [tipoMensaje, setTipoMensaje] = useState(""); // success | error
   const navigate = useNavigate();
+  // Evita registrar dos veces mientras se valida o se muestra el resultado
+  const validandoRef = useRef(false);
 
   const mostrarMensaje = (msg, tipo = "success") => {
     setMensaje(msg);
@@ -26,14 +28,24 @@ function ValidationC({
         navigate("/perfil");
       }, 1800);
     } else {
-      setTimeout(() => setMensaje("") , 2000);
+      setTimeout(() => {
+        setMensaje("");
+        validandoRef.current = false;
+      }, 2000);
     }
   };
 
-  const handleScan = async (decodedText) => {
-    setCodigo(decodedText);
+  // Valida un código escaneado o escrito a mano
+  const validarCodigo = async (texto) => {
+    if (validandoRef.current) return;
+
+    validandoRef.current = true;
+
+    const token = texto.trim();
+    if (!token) return mostrarMensaje("Ingresa un token", "error");
+
     const response = await validarToken({
-      token: decodedText,
+      token,
       id_usuario: userId,
       id_promocion: promocionId,
     });
@@ -42,6 +54,13 @@ function ValidationC({
     } else {
       mostrarMensaje(response.message || "Error al registrar visita", "error");
     }
+  };
+
+  const handleScan = (decodedText) => {
+    if (validandoRef.current) return;
+
+    setCodigo(decodedText);
+    validarCodigo(decodedText);
   };
 
   return (
@@ -92,23 +111,12 @@ function ValidationC({
             type="text"
             className="w-full font-sans rounded-xl px-3 py-2 border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary text-center"
             placeholder="Ingresa el token"
+            value={codigo}
             onChange={(e) => setCodigo(e.target.value)}
           />
           <button
             className="mt-2 w-full bg-gray-400 text-white rounded-xl py-2 font-semibold shadow transition hover:bg-gray-600"
-            onClick={async () => {
-              if (!codigo) return mostrarMensaje("Ingresa un token", "error");
-              const response = await validarToken({
-                token: codigo,
-                id_usuario: userId,
-                id_promocion: promocionId,
-              });
-              if (response.success) {
-                mostrarMensaje("¡Visita registrada exitosamente!", "success");
-              } else {
-                mostrarMensaje(response.message || "Error al registrar visita", "error");
-              }
-            }}
+            onClick={() => validarCodigo(codigo)}
             type="button"
           >
             Validar token

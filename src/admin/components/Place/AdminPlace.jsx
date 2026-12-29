@@ -54,16 +54,24 @@ function AdminPlace({ lugares }) {
 
     // subir imagen
     if (form.imagen) {
-      const imageUrl = await uploadPlaceImage(form.imagen);
-      values.imagen_url = imageUrl;
+      try {
+        values.imagen_url = await uploadPlaceImage(form.imagen);
+      } catch (error) {
+        console.error("Error al subir la imagen:", error);
+        alert("No se pudo subir la imagen, intenta de nuevo.");
+        return;
+      }
     }
 
     delete values.imagen;
 
-    values.slug = createUniqueSlug(
-      values.nombre,
-      lugares.map((lugar) => lugar.slug),
-    );
+    // El slug no cambia al editar: los enlaces compartidos dependen de él
+    if (!selectedPlace?.slug) {
+      values.slug = createUniqueSlug(
+        values.nombre,
+        lugares.map((lugar) => lugar.slug),
+      );
+    }
 
     let error;
 
@@ -98,9 +106,21 @@ function AdminPlace({ lugares }) {
 
     if (!confirmacion) return;
 
-   const { error } = await deletePlace(place.id);
+    const { error, softDeleted } = await deletePlace(place.id);
 
-console.log(error);
+    if (error) {
+      console.error(error);
+      alert("Error al eliminar el lugar");
+      return;
+    }
+
+    if (softDeleted) {
+      alert(
+        "Este lugar tiene visitas registradas, así que se desactivó en lugar de eliminarse.",
+      );
+    }
+
+    window.location.reload();
   };
 
   const columns = [

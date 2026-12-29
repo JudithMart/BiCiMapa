@@ -22,21 +22,36 @@ export const getAllChallenges = async () => {
   return { data, error };
 };
 
+// Deja en el reto solo los lugares elegidos. Primero agrega y después quita,
+// para que un error a la mitad no deje el reto sin lugares
 const saveChallengePlaces = async (idReto, lugares) => {
- 
-  await supabase.from("reto_lugares").delete().eq("id_reto", idReto);
+  if (lugares.length) {
+    const rows = lugares.map((id_lugar) => ({
+      id_reto: idReto,
+      id_lugar,
+    }));
 
-  if (!lugares?.length) return;
+    const { error } = await supabase.from("reto_lugares").upsert(rows, {
+      onConflict: "id_reto,id_lugar",
+      ignoreDuplicates: true,
+    });
 
-  const rows = lugares.map((id_lugar) => ({
-    id_reto: idReto,
-    id_lugar,
-  }));
+    if (error) return { error };
+  }
 
-  return await supabase.from("reto_lugares").insert(rows);
+  let quitar = supabase.from("reto_lugares").delete().eq("id_reto", idReto);
+
+  if (lugares.length) {
+    quitar = quitar.not("id_lugar", "in", `(${lugares.join(",")})`);
+  }
+
+  const { error } = await quitar;
+
+  return { error };
 };
 
-export const updateChallenge = async (id, values, lugares = []) => {
+// Si no se envía "lugares", los lugares del reto no cambian
+export const updateChallenge = async (id, values, lugares) => {
   const { data, error } = await supabase
     .from("reto_mensual")
     .update(values)
@@ -46,20 +61,22 @@ export const updateChallenge = async (id, values, lugares = []) => {
 
   if (error) return { data, error };
 
-  await saveChallengePlaces(id, lugares);
+  if (!lugares) return { data, error };
 
-  return { data, error };
+  const { error: lugaresError } = await saveChallengePlaces(id, lugares);
+
+  return { data, error: lugaresError };
 };
 
 export const deleteChallenge = async (id) => {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("reto_mensual")
     .delete()
     .eq("id", id)
     .select()
     .single();
 
-  return { data };
+  return { data, error };
 };
 
 export const createChallenge = async (values, lugares = []) => {
@@ -71,7 +88,7 @@ export const createChallenge = async (values, lugares = []) => {
 
   if (error) return { data, error };
 
-  await saveChallengePlaces(data.id, lugares);
+  const { error: lugaresError } = await saveChallengePlaces(data.id, lugares);
 
-  return { data, error };
+  return { data, error: lugaresError };
 };

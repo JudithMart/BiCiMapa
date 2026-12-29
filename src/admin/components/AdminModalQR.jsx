@@ -2,6 +2,7 @@
 import React, { useRef } from "react";
 import QRCode from "react-qr-code";
 import { toPng } from "html-to-image";
+import { parseDbDate } from "../../lib/fechas";
 import { FiCopy, FiDownload, FiRefreshCcw } from "react-icons/fi";
 
 const Button = ({ icon, text, color, onClick }) => (
@@ -126,7 +127,7 @@ export default function AdminModalQR({
             <p className="text-texto text-lg font-sans">
               <b>Creado: </b>
 
-              {new Date(token.creado_en).toLocaleString()}
+              {parseDbDate(token.creado_en).toLocaleString()}
             </p>
           </div>
           <div className="flex justify-center gap-4 mt-6">

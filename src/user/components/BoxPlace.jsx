@@ -1,5 +1,6 @@
 import React from 'react'
 import { GrStatusGood } from "react-icons/gr";
+import { parseDbDate, toLocalDay } from "../../lib/fechas";
 
 
 function BoxPlace({ nombre_lugar, imagen_lugar, visitado, fecha_visita, fecha_expiracion }) {
@@ -13,12 +14,12 @@ function BoxPlace({ nombre_lugar, imagen_lugar, visitado, fecha_visita, fecha_ex
           <p className="font-bold text-texto">{nombre_lugar}</p>
             {fecha_visita ? (
               <p className="text-xs text-gray-500 ">
-                Visitado el: {fecha_visita.split('T')[0]}
+                Visitado el: {toLocalDay(parseDbDate(fecha_visita))}
               </p>
             ) : (
               fecha_expiracion ? (
                 <p className="text-xs text-gray-500 ">
-                  Tienes hasta: {fecha_expiracion.split('T')[0]}
+                  Tienes hasta: {toLocalDay(parseDbDate(fecha_expiracion))}
                 </p>
               ) : null
             )}

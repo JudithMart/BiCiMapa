@@ -15,6 +15,7 @@ function ProfileC({
   descripcion_reto,
   lugares_visitados,
   lugares_reto,
+  visitas_requeridas,
   fecha_expiracion,
   es_premium,
 }) {
@@ -44,8 +45,12 @@ function ProfileC({
     };
   });
 
-  const total = lugaresCombinados.length || 1;
-  const completadas = lugaresCombinados.filter((l) => l.visitado).length;
+  // El reto se cumple con las visitas requeridas, igual que en el panel admin
+  const total = visitas_requeridas || lugaresCombinados.length || 1;
+  const completadas = Math.min(
+    lugaresCombinados.filter((l) => l.visitado).length,
+    total,
+  );
 
   const porcentaje = Math.min((completadas / total) * 100, 100);
   // Procesar el nombre para mostrarlo en partes y el último apellido en color
@@ -170,7 +175,7 @@ function ProfileC({
             tamanoTexto="base"
           />
         </div>
-        {fecha_expiracion && (
+        {es_premium && fecha_expiracion && (
           <div>
             <p className="text-sm text-center text-gray-500 mt-2">
               Tienes{" "}

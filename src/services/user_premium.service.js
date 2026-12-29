@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { parseDbDate } from "../lib/fechas";
 
 
 /**
@@ -14,16 +15,15 @@ export const validatePremiumStatus = async (user) => {
     return false;
   }
 
-  const expired = new Date(user.fecha_expiracion).getTime() <= Date.now();
+  const expired = parseDbDate(user.fecha_expiracion).getTime() <= Date.now();
 
-  // Si ya expiró:
+  // Si ya expiró: el usuario solo puede quitarse el premium, las fechas las
+  // cambia el administrador
   if (expired) {
     const { error } = await supabase
       .from("usuario")
       .update({
         es_premium: false,
-        fecha_activacion: null,
-        fecha_expiracion: null,
       })
       .eq("id", user.id);
 
@@ -43,7 +43,7 @@ export const validatePremiumStatus = async (user) => {
 export const getDaysLeft = (fecha_expiracion) => {
   if (!fecha_expiracion) return 0;
 
-  const diff = new Date(fecha_expiracion).getTime() - Date.now();
+  const diff = parseDbDate(fecha_expiracion).getTime() - Date.now();
 
   return Math.max(Math.ceil(diff / (1000 * 60 * 60 * 24)), 0);
 };
@@ -56,7 +56,7 @@ export const isPremiumActive = (es_premium, fecha_expiracion) => {
     return false;
   }
 
-  return new Date(fecha_expiracion).getTime() > Date.now();
+  return parseDbDate(fecha_expiracion).getTime() > Date.now();
 };
 
 export const getVisitasValidas = (visitas, fecha_inicio) => {

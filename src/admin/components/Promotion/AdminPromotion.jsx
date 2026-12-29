@@ -54,13 +54,19 @@ function AdminPromotion({ promociones }) {
       nombreLugar: promocion.lugar.nombre || "",
       descripcion: promocion.descripcion || "",
       descuento: promocion.descuento || "",
-      activa: promocion.activa || true,
+      activa: promocion.activa ?? true,
     });
     setOpenModal(true);
   };
 
   const handleActivo = async (place) => {
-    await togglePromotion(place.id, place.activa);
+    const { error } = await togglePromotion(place.id, place.activa);
+
+    if (error) {
+      console.error(error);
+      alert("Error al actualizar estado");
+      return;
+    }
 
     window.location.reload();
   };

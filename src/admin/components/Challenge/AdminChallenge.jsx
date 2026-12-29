@@ -80,18 +80,19 @@ function AdminChallenge({ reto, lugares }) {
 
     const { error } = await deleteChallenge(challenge.id);
 
-    console.log(error);
+    if (error) {
+      console.error(error);
+      alert("Error al eliminar el reto");
+      return;
+    }
+
     window.location.reload();
   };
 
   const handleToggleActivo = async (challenge) => {
-    const { error } = await updateChallenge(
-      challenge.id,
-      {
-        activo: !challenge.activo,
-      },
-      challenge.id,
-    );
+    const { error } = await updateChallenge(challenge.id, {
+      activo: !challenge.activo,
+    });
 
     if (error) {
       console.error(error);
@@ -225,6 +226,7 @@ function AdminChallenge({ reto, lugares }) {
               setSelectedChallenge(null);
               setForm({
                 nombre: "",
+                descripcion: "",
                 fecha_inicio: "",
                 fecha_fin: "",
                 visitas_requeridas: "",

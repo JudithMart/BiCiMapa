@@ -3,6 +3,7 @@ import React, { useState } from "react";
 import { FaEye, FaEyeSlash } from "react-icons/fa";
 import {
   loginUser,
+  logoutUser,
   resetPassword,
   getUsuario,
 } from "../../services/auth.service";
@@ -29,7 +30,7 @@ function LoginC({ onClose, onShowRegister, onAuthSuccess }) {
   });
   const [mensaje, setMensaje] = useState("");
   const [tipoMensaje, setTipoMensaje] = useState(""); // 'error', 'success', 'block'
-  const { setUserAuth, refreshUser } = useAuth();
+  const { refreshUser } = useAuth();
 
   const activarBloqueo = React.useCallback((segundos = 300) => {
     const blockUntil = Date.now() + segundos * 1000;
@@ -117,32 +118,24 @@ function LoginC({ onClose, onShowRegister, onAuthSuccess }) {
         return newIntentos;
       });
     } else {
-      setUserAuth(user);
+      const { data } = await getUsuario(user.id);
 
-      await refreshUser();
-      const { data} = await getUsuario(user.id);
-
-      if (!data.activo) {
-       
-
-        setMensaje("Tu cuenta ha sido desactivada.");
-
+      // Sin perfil o con la cuenta desactivada no se deja la sesión abierta
+      if (!data || data.activo === false) {
+        await logoutUser();
+        setMensaje(
+          data
+            ? "Tu cuenta ha sido desactivada."
+            : "No se encontró información del usuario.",
+        );
         setTipoMensaje("error");
-
         return;
       }
 
-      
+      await refreshUser();
       setMensaje("Inicio de sesión exitoso");
 
       onAuthSuccess?.();
-    
-
-      if (!data) {
-        setMensaje("No se encontró información del usuario.");
-        setTipoMensaje("error");
-        return;
-      }
 
       if (data.rol === "admin") {
         navigate("/bicitas_historicas_manager");

@@ -4,6 +4,9 @@
  */
 
 import { supabase } from "../lib/supabase";
+import { parseDbDate, toLocalDay } from "../lib/fechas";
+import { getAllRows } from "../lib/getAllRows";
+
 export const getPremiumHistoryCount = async (userId) => {
   const { count, error } = await supabase
     .from("historial_premium")
@@ -45,86 +48,92 @@ export const getUserChallengeHistory = async (userId) => {
  * nombre, teléfono, veces que ha sido premium, veces que cumplió el reto.
  */
 export const getPremiumUsersReport = async () => {
-  const { data: premiumUsers, error } = await supabase
-    .from("usuario")
-    .select("id, nombre, telefono")
-    .eq("activo", true);
+  const consultas = await Promise.all([
+    getAllRows(() =>
+      supabase
+        .from("usuario")
+        .select("id, nombre, telefono")
+        .eq("activo", true),
+    ),
+    getAllRows(() => supabase.from("historial_premium").select("id_usuario")),
+    getAllRows(() => supabase.from("reto_mensual").select("*")),
+    getAllRows(() => supabase.from("reto_lugares").select("*")),
+    getAllRows(() =>
+      supabase
+        .from("visita")
+        .select("id_usuario,id_lugar,fecha_visita")
+        .eq("verificado", true),
+    ),
+  ]);
 
-  // Obtener todos los retos
-  const { data: retos } = await supabase.from("reto_mensual").select("*");
-
-  // Obtener todos los lugares de todos los retos
-  const { data: retosLugares } = await supabase
-    .from("reto_lugares")
-    .select("*");
-
-  // Obtener todas las visitas verificadas
-  const { data: visitas } = await supabase
-    .from("visita")
-    .select("id_usuario,id_lugar,fecha_visita")
-    .eq("verificado", true);
+  const error = consultas.find((consulta) => consulta.error)?.error;
   if (error) return { data: null, error };
 
-  const results = await Promise.all(
-    premiumUsers.map(async (u) => {
-      const { count: vecesPremium } = await supabase
-        .from("historial_premium")
-        .select("*", { count: "exact", head: true })
-        .eq("id_usuario", u.id);
+  const [usuarios, historial, retos, retosLugares, visitas] = consultas.map(
+    (consulta) => consulta.data,
+  );
 
-      if (!vecesPremium) return null;
+  const results = usuarios.map((u) => {
+    const vecesPremium = historial.filter(
+      (h) => h.id_usuario === u.id,
+    ).length;
 
-      // Contar retos completados
-      let retosCompletados = 0;
+    if (!vecesPremium) return null;
 
-      retos.forEach((reto) => {
-        const lugaresReto = retosLugares
-          .filter((r) => r.id_reto === reto.id)
-          .map((r) => r.id_lugar);
+    // Contar retos completados
+    let retosCompletados = 0;
 
-        const visitasUsuario = visitas.filter(
-          (v) =>
-            v.id_usuario === u.id &&
-            new Date(v.fecha_visita) >= new Date(reto.fecha_inicio) &&
-            new Date(v.fecha_visita) <= new Date(reto.fecha_fin),
-        );
+    retos.forEach((reto) => {
+      const lugaresReto = retosLugares
+        .filter((r) => r.id_reto === reto.id)
+        .map((r) => r.id_lugar);
 
-        const lugaresVisitados = [
-          ...new Set(
-            visitasUsuario
-              .filter((v) => lugaresReto.includes(v.id_lugar))
-              .map((v) => v.id_lugar),
-          ),
-        ];
+      // Se compara por día para incluir completo el último día del reto
+      const visitasUsuario = visitas.filter((v) => {
+        if (v.id_usuario !== u.id) return false;
 
-        if (lugaresVisitados.length >= reto.visitas_requeridas) {
-          retosCompletados++;
-        }
+        const dia = toLocalDay(parseDbDate(v.fecha_visita));
+        return dia >= reto.fecha_inicio && dia <= reto.fecha_fin;
       });
 
-      return {
-        nombre: u.nombre,
-        telefono: u.telefono,
-        vecesPremium: vecesPremium || 0,
-        vecesRetoCumplido: retosCompletados,
-      };
-    }),
-  );
+      const lugaresVisitados = [
+        ...new Set(
+          visitasUsuario
+            .filter((v) => lugaresReto.includes(v.id_lugar))
+            .map((v) => v.id_lugar),
+        ),
+      ];
+
+      if (lugaresVisitados.length >= reto.visitas_requeridas) {
+        retosCompletados++;
+      }
+    });
+
+    return {
+      nombre: u.nombre,
+      telefono: u.telefono,
+      vecesPremium,
+      vecesRetoCumplido: retosCompletados,
+    };
+  });
 
   return { data: results.filter(Boolean), error: null };
 };
 
-export const getVisitsByPlaceMonthly = async (startDate, endDate) => {
-  const inicio =
-    startDate || new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-  const fin =
-    endDate || new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0);
+// Personas distintas que visitaron cada lugar en el mes actual
+export const getVisitsByPlaceMonthly = async () => {
+  const hoy = new Date();
+  const inicioMes = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+  const inicioMesSiguiente = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 1);
 
-  const { data, error } = await supabase
-    .from("visita")
-    .select("id_lugar, id_usuario, lugar(nombre)")
-    .gte("fecha_visita", inicio.toISOString())
-    .lte("fecha_visita", fin.toISOString());
+  const { data, error } = await getAllRows(() =>
+    supabase
+      .from("visita")
+      .select("id_lugar, id_usuario, lugar(nombre)")
+      .eq("verificado", true)
+      .gte("fecha_visita", inicioMes.toISOString())
+      .lt("fecha_visita", inicioMesSiguiente.toISOString()),
+  );
 
   if (error) return { data: null, error };
 

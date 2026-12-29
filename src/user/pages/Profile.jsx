@@ -75,6 +75,7 @@ function Profile() {
         descripcion_reto={retoActivo?.descripcion}
         lugares_visitados={visitasValidas}
         lugares_reto={retoLugares}
+        visitas_requeridas={retoActivo?.visitas_requeridas}
         fecha_expiracion={userData?.fecha_expiracion}
         es_premium={userData?.es_premium}
       />

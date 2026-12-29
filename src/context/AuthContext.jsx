@@ -1,6 +1,10 @@
 // src/context/AuthContext.jsx
 import { createContext, useContext, useEffect, useState } from "react";
-import { getCurrentUser, getUsuario } from "../services/auth.service";
+import {
+  getCurrentUser,
+  getUsuario,
+  logoutUser,
+} from "../services/auth.service";
 import { validatePremiumStatus } from "../services/user_premium.service";
 import { supabase } from "../lib/supabase";
 
@@ -25,9 +29,18 @@ export const AuthProvider = ({ children }) => {
         return;
       }
 
+      const { data } = await getUsuario(user.id);
+
+      // Una cuenta desactivada no puede conservar la sesión abierta
+      if (data?.activo === false) {
+        await logoutUser();
+        setUserAuth(null);
+        setUserData(null);
+        return;
+      }
+
       setUserAuth(user);
 
-      const { data } = await getUsuario(user.id);
       // VALIDAR PREMIUM
       const premiumActivo = await validatePremiumStatus(data);
 

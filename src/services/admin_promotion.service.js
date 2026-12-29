@@ -31,9 +31,34 @@ export const updatePromotion = async (id, values) => {
   return { data, error };
 };
 
+// Desactiva una promoción con visitas para conservar su historial y su QR
+const deactivatePromotion = async (id) => {
+  const { data, error } = await supabase
+    .from("promocion")
+    .update({ activa: false })
+    .eq("id", id)
+    .select()
+    .maybeSingle();
+
+  return { data, error, softDeleted: true };
+};
+
 export const deletePromotion = async (id) => {
-  // Intentamos borrar tokens sin historial de visitas primero
-  await supabase.from("token_lugar").delete().eq("id_promocion", id);
+  // Con visitas registradas no se borra nada, ni siquiera el QR
+  const { count, error: visitasError } = await supabase
+    .from("visita")
+    .select("id", { count: "exact", head: true })
+    .eq("id_promocion", id);
+
+  if (visitasError) return { data: null, error: visitasError };
+  if (count > 0) return deactivatePromotion(id);
+
+  const { error: tokenError } = await supabase
+    .from("token_lugar")
+    .delete()
+    .eq("id_promocion", id);
+
+  if (tokenError) return { data: null, error: tokenError };
 
   const { data, error } = await supabase
     .from("promocion")
@@ -41,18 +66,6 @@ export const deletePromotion = async (id) => {
     .eq("id", id)
     .select()
     .maybeSingle();
-
-  // Si falla por FK (tiene visitas asociadas), la desactivamos en vez de borrarla
-  if (error?.code === "23503") {
-    const { data: updated, error: updateError } = await supabase
-      .from("promocion")
-      .update({ activa: false })
-      .eq("id", id)
-      .select()
-      .maybeSingle();
-
-    return { data: updated, error: updateError, softDeleted: true };
-  }
 
   return { data, error };
 };

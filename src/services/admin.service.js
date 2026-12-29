@@ -1,5 +1,8 @@
 // src/services/admin.service.js
 import { supabase } from "../lib/supabase";
+import { parseDbDate } from "../lib/fechas";
+import { getAllRows } from "../lib/getAllRows";
+import { getRetoActivo } from "./reto.service";
 
 //DATOS PARA DASHBOARD ADMIN
 export const getDashboardStats = async () => {
@@ -46,11 +49,7 @@ export const getDashboardStats = async () => {
 
 export const getChallengeProgress = async () => {
 
-  const { data: reto, error: retoError } = await supabase
-    .from("reto_mensual")
-    .select("*")
-    .eq("activo", true)
-    .maybeSingle();
+  const { data: reto, error: retoError } = await getRetoActivo();
  
   if (retoError) {
     console.error("Error obteniendo reto activo:", retoError);
@@ -85,10 +84,17 @@ export const getChallengeProgress = async () => {
  
 
  
-  const { data: visitas } = await supabase
-    .from("visita")
-    .select("id_usuario,id_lugar,fecha_visita")
-    .eq("verificado", true);
+  const { data: visitas, error: visitasError } = await getAllRows(() =>
+    supabase
+      .from("visita")
+      .select("id_usuario,id_lugar,fecha_visita")
+      .eq("verificado", true),
+  );
+
+  if (visitasError) {
+    console.error("Error obteniendo visitas:", visitasError);
+    return { data: [], error: visitasError };
+  }
  
   const lugaresReto = lugares.map((l) => l.id_lugar);
  
@@ -134,10 +140,14 @@ export const getVisitsByPlace = async () => {
     .eq("activo", true)
     .eq("es_convenio", true);
 
-  const { data: visitas } = await supabase
-    .from("visita")
-    .select("id_lugar")
-    .eq("verificado", true);
+  const { data: visitas, error: visitasError } = await getAllRows(() =>
+    supabase.from("visita").select("id_lugar").eq("verificado", true),
+  );
+
+  if (visitasError) {
+    console.error("Error obteniendo visitas:", visitasError);
+    return { data: [], error: visitasError };
+  }
 
   const resultado = lugares.map((lugar) => ({
     id: lugar.id,
@@ -189,7 +199,7 @@ export const getPlacesVisitedByUser = async (userId) => {
     const visitasLugar = visitas.filter((v) => v.id_lugar === lugar.id);
  
     const visitasMes = visitasLugar.filter((v) => {
-      const fecha = new Date(v.fecha_visita);
+      const fecha = parseDbDate(v.fecha_visita);
       return fecha >= inicioMes && fecha < finMes;
     });
  
@@ -198,7 +208,7 @@ export const getPlacesVisitedByUser = async (userId) => {
       visitas_totales: visitasLugar.length,
       visitas_mes: visitasMes.length,
       ultima_visita: visitasLugar.reduce((latest, current) => {
-        const currentDate = new Date(current.fecha_visita);
+        const currentDate = parseDbDate(current.fecha_visita);
         return !latest || currentDate > latest ? currentDate : latest;
       }, null),
     };

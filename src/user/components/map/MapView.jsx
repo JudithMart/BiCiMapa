@@ -1,4 +1,4 @@
-import { useRef, useEffect, useState } from "react";
+import { useCallback, useRef, useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { Search } from "lucide-react";
@@ -193,6 +193,15 @@ function MapView() {
   }, [userData?.id, resetRoute]);
 
   const rutasMostrar = activeRuta ? [activeRuta.ruta] : rutas;
+
+  // Termina la ruta y vuelve a mostrar las demás en la tarjeta de BiCitas
+  const handleFinishRuta = useCallback(async (idUsuarioRuta) => {
+    const resultado = await finishRuta(idUsuarioRuta);
+
+    if (!resultado.error) setActiveRuta(null);
+
+    return resultado;
+  }, []);
 
   // Dibuja el tramo hacia la parada actual cada vez que cambia
   useEffect(() => {
@@ -427,7 +436,7 @@ function MapView() {
     mapReady,
     setBicitasProgress,
     advanceRoute,
-    finishRuta,
+    finishRuta: handleFinishRuta,
     bikeIconRef,
     setArrivedPlace,
     trackUserPosition,

@@ -39,12 +39,22 @@ function AdminDashboardPage() {
   const handleDownloadMonthlyReport = async () => {
     setDownloadingReport(true);
 
-    const [{ data: visitsMonthly }, { data: premiumReport }] =
-      await Promise.all([getVisitsByPlaceMonthly(), getPremiumUsersReport()]);
+    const [visitsMonthly, premiumReport] = await Promise.all([
+      getVisitsByPlaceMonthly(),
+      getPremiumUsersReport(),
+    ]);
+
+    // Sin todos los datos no se genera: un reporte vacío parecería real
+    if (visitsMonthly.error || premiumReport.error) {
+      console.error(visitsMonthly.error || premiumReport.error);
+      alert("No se pudo generar el reporte, intenta de nuevo.");
+      setDownloadingReport(false);
+      return;
+    }
 
     generateGeneralMonthlyReportPDF({
-      visitsByPlace: visitsMonthly || [],
-      premiumUsersReport: premiumReport || [],
+      visitsByPlace: visitsMonthly.data,
+      premiumUsersReport: premiumReport.data,
     });
 
     setDownloadingReport(false);

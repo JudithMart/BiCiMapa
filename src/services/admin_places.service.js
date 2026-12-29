@@ -22,6 +22,19 @@ export const updatePlace = async (id, values) => {
 };
 
 export const deletePlace = async (id) => {
+  // Borrar un lugar también borra sus visitas: si ya tiene, solo se desactiva
+  const { count, error: visitasError } = await supabase
+    .from("visita")
+    .select("id", { count: "exact", head: true })
+    .eq("id_lugar", id);
+
+  if (visitasError) return { data: null, error: visitasError };
+
+  if (count > 0) {
+    const { data, error } = await updatePlace(id, { activo: false });
+    return { data, error, softDeleted: true };
+  }
+
   const { data, error } = await supabase
     .from("lugar")
     .delete()
