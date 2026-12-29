@@ -1,4 +1,5 @@
 import React from "react";
+import { cardBackground } from "../../config/cardStyles";
 import ButtonGray from "../../shared/components/ButtonGray";
 import {  MdOutlineDirections } from "react-icons/md";
 import ButtonPink from "../../shared/components/ButtonPink";
@@ -8,10 +9,7 @@ function ModalFeatures({ novedades, onRouteClickDirection }) {
     <div
       className="relative flex flex-col rounded-3xl px-5 py-5 w-full max-w-[650px]  }
       shadow-lg bg-cover bg-center "
-      style={{
-        backgroundImage: "url('/Fondos/FondoBicis.jpeg')",
-        fontFamily: "Plus Jakarta Sans, sans-serif",
-      }}
+      style={cardBackground}
     >
       <p className="text-2xl text-center mt-5 text-texto font-semibold">
         Novedades en <span className="font-extralight text-primary">BiCitas</span>{" "}

@@ -14,7 +14,6 @@ function ButtonPink({ texto, onClick, px, disabled = false, className = "" }) {
           }
           ${className}
         `}
-        style={{ fontFamily: 'Plus Jakarta Sans, sans-serif' }}
       >
         {texto}
       </button>

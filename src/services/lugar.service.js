@@ -146,6 +146,8 @@ export const getLugaresFavoritosPorUsuario = async (id_usuario) => {
         imagen_url,
         slug,
         es_convenio,
+        activo,
+        visible_mapa,
         tipo:tipo (
           id,
           nombre,
@@ -157,15 +159,18 @@ export const getLugaresFavoritosPorUsuario = async (id_usuario) => {
       )
     `,
     )
-    .eq("id_usuario", id_usuario);
+    .eq("id_usuario", id_usuario)
+    .eq("lugar.promocion.activa", true);
   if (error) {
  
     return { favoritos: [], error };
   }
-  // Total de promociones a cada lugar
-  const favoritos = data.map((item) => ({
-    ...item.lugar,
-    total_promociones: item.lugar.promocion ? item.lugar.promocion.length : 0,
-  }));
+  // Solo los lugares que siguen en el mapa, con su total de promociones activas
+  const favoritos = data
+    .filter(({ lugar }) => lugar?.activo && lugar.visible_mapa)
+    .map(({ lugar }) => ({
+      ...lugar,
+      total_promociones: lugar.promocion?.length || 0,
+    }));
   return { favoritos, error: null };
 };

@@ -23,6 +23,7 @@ export const useUserLocation = ({
   setArrivedPlace,
   trackUserPosition,
   resetRoute,
+  placeOpenRef,
 }) => {
   useEffect(() => {
     if (!mapRef.current) return;
@@ -153,11 +154,13 @@ export const useUserLocation = ({
                 .setLngLat(newCoords)
                 .addTo(mapRef.current);
             }
-            if (
+            const seMovio =
               !prev ||
               Math.abs(prev[0] - longitude) > 0.0001 ||
-              Math.abs(prev[1] - latitude) > 0.0001
-            ) {
+              Math.abs(prev[1] - latitude) > 0.0001;
+
+            // No se mueve el mapa mientras se consulta un lugar
+            if (seMovio && !placeOpenRef.current) {
               mapRef.current.easeTo({
                 center: [longitude, latitude],
                 duration: 500,
@@ -208,5 +211,6 @@ export const useUserLocation = ({
     setBicitasProgress,
     trackUserPosition,
     resetRoute,
+    placeOpenRef,
   ]);
 };

@@ -70,13 +70,21 @@ select setval('public.tipo_id_seq', 8);
 insert into public.lugar
   (id, nombre, slug, slogan, descripcion, latitud, longitud, id_tipo, es_convenio)
 values
-  ('10000000-0000-4000-8000-000000000001', 'Café de Prueba', 'cafe-de-prueba', 'Un café para probar', 'Lugar inventado para desarrollo.', 19.7036, -101.1945, 1, true),
+  ('10000000-0000-4000-8000-000000000001', 'Café de Prueba', 'cafe-de-prueba', 'Un café para probar', 'Lugar inventado para desarrollo con una descripción larga. Aquí iría la historia del café: quién lo abrió, qué se puede probar, cómo es el patio y por qué vale la pena llegar en bici. También cabría una recomendación de la casa y un dato curioso de la calle en la que está.', 19.7036, -101.1945, 1, true),
   ('10000000-0000-4000-8000-000000000002', 'Comida de Prueba', 'comida-de-prueba', 'Sabor de prueba', 'Lugar inventado para desarrollo.', 19.7012, -101.1921, 3, true),
   ('10000000-0000-4000-8000-000000000003', 'Bar de Prueba', 'bar-de-prueba', 'Salud de prueba', 'Lugar inventado para desarrollo.', 19.7024, -101.1893, 5, true),
   ('10000000-0000-4000-8000-000000000004', 'Mirador de Prueba', 'mirador-de-prueba', 'Una vista inventada', 'Lugar inventado para desarrollo.', 19.7048, -101.1872, 7, false),
   ('10000000-0000-4000-8000-000000000005', 'Ciclopuerto de Prueba', 'ciclopuerto-de-prueba', null, 'Lugar inventado para desarrollo.', 19.7029, -101.1958, 4, false),
   ('10000000-0000-4000-8000-000000000006', 'Baño de Prueba', 'bano-de-prueba', null, 'Lugar inventado para desarrollo.', 19.7019, -101.1936, 2, false),
   ('10000000-0000-4000-8000-000000000007', 'Hotel de Prueba', 'hotel-de-prueba', 'Descanso de prueba', 'Lugar inventado para desarrollo.', 19.7007, -101.1902, 6, false);
+
+-- Lugares juntos del mismo tipo, para ver los grupos del mapa
+insert into public.lugar
+  (id, nombre, slug, slogan, descripcion, latitud, longitud, id_tipo, es_convenio)
+values
+  ('10000000-0000-4000-8000-000000000008', 'Café Segundo', 'cafe-segundo', 'Otro café para probar', 'Lugar inventado para desarrollo.', 19.7038, -101.1942, 1, false),
+  ('10000000-0000-4000-8000-000000000009', 'Café Tercero', 'cafe-tercero', 'Un café más para probar', null, 19.7034, -101.1943, 1, false),
+  ('10000000-0000-4000-8000-000000000010', 'Baño Segundo', 'bano-segundo', null, 'Lugar inventado para desarrollo.', 19.7021, -101.1934, 2, false);
 
 -- ---------------------------------------------------------------- Promociones y QR
 

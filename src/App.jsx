@@ -9,7 +9,7 @@ import MapView from "./user/components/map/MapView";
 import Coupons from "./user/pages/Coupons";
 import PromotionsList from "./user/pages/PromotionsList";
 
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Navigate, Routes, Route } from "react-router-dom";
 import { useState } from "react";
 import { useAuth } from "./context/AuthContext";
 import Validation from "./user/pages/Validation";
@@ -90,12 +90,17 @@ function App() {
               }
             />
             <Route
-              path="/favoritos"
+              path="/guardados"
               element={
                 <ProtectedRoute>
                   <Favorites />
                 </ProtectedRoute>
               }
+            />
+            {/* Dirección anterior de "Guardados" */}
+            <Route
+              path="/favoritos"
+              element={<Navigate to="/guardados" replace />}
             />
             {/* LISTA GENERAL */}
             <Route

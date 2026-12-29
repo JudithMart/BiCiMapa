@@ -127,6 +127,16 @@
   background: #c96f81;
 }
 
+/* OCULTA LA BARRA, PERO CONSERVA EL DESPLAZAMIENTO */
+
+.scrollbar-hide {
+  scrollbar-width: none;
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
 /* SCROLL SOLO CARD BICITAS */
 
 .custom-scroll::-webkit-scrollbar {

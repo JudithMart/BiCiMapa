@@ -1,8 +1,10 @@
 //cardBicitas.jsx
 import React from "react";
+import { cardBackground } from "../../config/cardStyles";
 import BoxRoad from "./BoxRoad";
 import { MdOutlineDirections } from "react-icons/md";
 import Progress from "./Progress";
+import SwipeSheet from "../../shared/components/SwipeSheet";
 
 function CardBicitas({
   rutas = [],
@@ -13,6 +15,7 @@ function CardBicitas({
   minutes,
   km,
   userData,
+  onClose,
 }) {
   // Si hay una sola ruta y lugares, mostrar solo esa ruta con sus lugares
   const mostrarSoloRutaSeleccionada = rutas.length === 1 && lugares.length > 0;
@@ -33,22 +36,20 @@ function CardBicitas({
   const tiempoRestante = minutes != null ? `${minutes} min` : null;
 
   return (
-    <div
-      className="relative flex flex-col rounded-3xl px-5
+    <SwipeSheet
+      onClose={onClose}
+      className="relative px-5
 w-full max-w-[650px]
 max-h-[70dvh]
 shadow-lg bg-cover bg-center "
-      style={{
-        backgroundImage: "url('/Fondos/FondoBicis.jpeg')",
-        fontFamily: "Plus Jakarta Sans, sans-serif",
-      }}
+      style={cardBackground}
     >
       {/* Overlay gris semitransparente */}
       <div
         className="absolute inset-0 bg-secundary bg-opacity-10 rounded-3xl
        pointer-events-none z-0 "
       />
-      <div className="flex gap-3 mt-6 w-full z-10 relative flex-shrink-0 items-start ">
+      <div className="flex gap-3 mt-2 w-full z-10 relative flex-shrink-0 items-start ">
         <img
           src="/Logos/image.png"
           alt="BiCitas Historicas"
@@ -152,7 +153,7 @@ shadow-lg bg-cover bg-center "
           ))
         )}
       </div>
-    </div>
+    </SwipeSheet>
   );
 }
 

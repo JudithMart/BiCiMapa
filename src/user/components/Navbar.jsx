@@ -12,7 +12,7 @@ export default function Navbar({ onPerfilClick }) {
   const isLoggedIn = !!userAuth;
   const tabs = [
     { name: "Explorar", icon: Home, route: "/" },
-    { name: "Favoritos", icon: Heart, route: "/favoritos" },
+    { name: "Guardados", icon: Heart, route: "/guardados" },
     { name: "Promociones", icon: Ticket, route: "/promociones" },
     { name: "Perfil", icon: User, route: isLoggedIn ? "/perfil" : "/login" },
   ];

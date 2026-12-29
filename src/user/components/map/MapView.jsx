@@ -1,7 +1,7 @@
 import { useCallback, useRef, useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import "mapbox-gl/dist/mapbox-gl.css";
-import { Search } from "lucide-react";
+import { LocateFixed, Search } from "lucide-react";
 import { MdDirectionsBike } from "react-icons/md";
 import { GiDutchBike } from "react-icons/gi";
 import { useAuth } from "../../../context/AuthContext";
@@ -18,6 +18,8 @@ import {
 } from "../../../services/bicitas.service";
 import { getNovedadActiva } from "../../../services/new_features.service";
 
+import PlaceListItem from "./PlaceListItem";
+import NearbyPlaces from "./NearbyPlaces";
 import Card from "./../Card";
 import CardBicitas from "./../CardBicitas";
 
@@ -96,10 +98,19 @@ function MapView() {
     });
   }, [places, search, selectedType]);
 
-  const markersRef = useRef([]);
   const userLocationRef = useRef(null);
 
   const [selectedPlace, setSelectedPlace] = useState(null);
+  // Con un lugar abierto, el mapa deja de centrarse en el usuario
+  const placeOpenRef = useRef(false);
+  const [showNearby, setShowNearby] = useState(false);
+  // Lugar al que se dirige el usuario, para que no se esconda en un grupo
+  const [destinoId, setDestinoId] = useState(null);
+
+  useEffect(() => {
+    placeOpenRef.current = !!selectedPlace;
+  }, [selectedPlace]);
+
   const userMarkerRef = useRef(null);
 
   const [showBicitasCard, setShowBicitasCard] = useState(false);
@@ -229,6 +240,18 @@ function MapView() {
   }, [userData?.id, selectedPlace?.id]);
   //------------
 
+  // Abre la tarjeta de un lugar y acerca el mapa a él
+  const handleOpenPlace = (place) => {
+    setShowNearby(false);
+    setSelectedPlace(place);
+
+    mapRef.current?.flyTo({
+      center: [place.longitud, place.latitud],
+      zoom: 17,
+    });
+  };
+  //------------
+
   const handleDrawRoute = async (place) => {
     if (!userLocationRef.current || !mapRef.current) {
       alert("Ubicación no disponible");
@@ -241,7 +264,12 @@ function MapView() {
 
     const dibujada = await drawPlaceRoute(place);
 
-    if (!dibujada) alert("No se pudo calcular la ruta, intenta de nuevo.");
+    if (!dibujada) {
+      alert("No se pudo calcular la ruta, intenta de nuevo.");
+      return;
+    }
+
+    setDestinoId(place.id ?? null);
   };
   //------------
   const handleGoToAllende = async () => {
@@ -441,12 +469,14 @@ function MapView() {
     setArrivedPlace,
     trackUserPosition,
     resetRoute,
+    placeOpenRef,
   });
   //------------
   usePlaceMarkers({
     mapRef,
+    mapReady,
     places: visiblePlaces,
-    markersRef,
+    fixedPlaceId: destinoId ?? bicitasProgress?.lugarActual?.id,
     getIcon,
     onSelectPlace: setSelectedPlace,
   });
@@ -508,7 +538,12 @@ function MapView() {
       if (data) {
         setNovedades(data);
 
-        setShowNovedad(true);
+        // Si se abrió el enlace de un lugar, la novedad no debe taparlo
+        const abreLugar = new URLSearchParams(window.location.search).has(
+          "place",
+        );
+
+        setShowNovedad(!abreLugar);
       }
     };
 
@@ -558,51 +593,16 @@ function MapView() {
             {visiblePlaces
               .slice(0, 6)
 
-              .map((place) => {
-                const Icon = placeTypes[place.id_tipo]?.icon || Search;
-                const placeColor = place.tipo?.color_hex || "#B57A86";
-
-                return (
-                  <div
-                    key={place.id}
-                    onClick={() => {
-                      setSelectedPlace(place);
-
-                      mapRef.current.flyTo({
-                        center: [place.longitud, place.latitud],
-
-                        zoom: 17,
-                      });
-
-                      setSearch("");
-                    }}
-                    className="flex gap-3 items-center px-4 py-3 cursor-pointer transition-colors"
-                    style={{
-                      backgroundColor: "rgba(255,255,255,0.95)",
-                    }}
-                  >
-                    <div
-                      className="w-10 h-10 rounded-full flex items-center justify-center text-white shrink-0"
-                      style={{ backgroundColor: placeColor }}
-                    >
-                      <Icon className="w-5 h-5" />
-                    </div>
-
-                    <div className="min-w-0 flex-1">
-                      <p className="font-medium text-texto truncate">
-                        {place.nombre}
-                      </p>
-
-                      <p
-                        className="text-xs truncate"
-                        style={{ color: placeColor }}
-                      >
-                        {placeTypes[place.id_tipo]?.label}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })}
+              .map((place) => (
+                <PlaceListItem
+                  key={place.id}
+                  place={place}
+                  onClick={() => {
+                    handleOpenPlace(place);
+                    setSearch("");
+                  }}
+                />
+              ))}
           </div>
         </div>
       )}
@@ -618,6 +618,7 @@ function MapView() {
                 onClick={() => {
                   setSelectedType(selectedType === tipo.id ? null : tipo.id);
                   hideRoute();
+                  setDestinoId(null);
                 }}
                 className="flex items-center gap-2 px-5 py-2 rounded-full "
                 style={{
@@ -637,6 +638,27 @@ function MapView() {
           })}
         </div>
       </div>
+
+      {/* BOTÓN CERCA DE TI */}
+      <button
+        onClick={() => setShowNearby(true)}
+        className={`fixed right-4 z-40 flex items-center justify-center w-12 h-12 rounded-full bg-white/95 text-[#B57A86] shadow-xl ${
+          bicitasProgress ? "bottom-44" : "bottom-28"
+        }`}
+        aria-label="Cerca de ti"
+        title="Cerca de ti"
+      >
+        <LocateFixed className="w-5 h-5" />
+      </button>
+
+      {showNearby && (
+        <NearbyPlaces
+          places={visiblePlaces}
+          userLocation={userLocation}
+          onSelectPlace={handleOpenPlace}
+          onClose={() => setShowNearby(false)}
+        />
+      )}
 
       {/* MAPA */}
 
@@ -686,7 +708,6 @@ function MapView() {
                 }
                 title={selectedPlace.nombre}
                 slogan={selectedPlace.slogan}
-                description={selectedPlace.descripcion}
                 tipo={selectedPlace.tipo || {}}
                 es_convenio={selectedPlace.es_convenio}
                 direction={selectedPlace.direccion}
@@ -765,6 +786,10 @@ function MapView() {
                 minutes={remainingInfo.minutes}
                 km={remainingInfo.km}
                 userData={userData}
+                onClose={() => {
+                  setShowBicitasCard(false);
+                  setSelectedRuta(null);
+                }}
               />
             </div>
           </div>

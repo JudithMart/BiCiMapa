@@ -1,104 +1,215 @@
 // src/user/components/map/hooks/usePlaceMarkers.jsx
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import mapboxgl from "mapbox-gl";
 import { createRoot } from "react-dom/client";
-import { GiDutchBike } from "react-icons/gi";
+import PlaceMarker from "../PlaceMarker";
+import ClusterMarker from "../ClusterMarker";
+import { placeTypes } from "../../../../config/placeTypes";
 
+const TIPO_SIN_TIPO = 8;
+const COLOR_SIN_TIPO = "#B57A86";
+const RADIO_GRUPO_PIXELES = 45;
+// A partir del siguiente nivel de zoom todos los lugares se ven por separado
+const ZOOM_MAXIMO_GRUPOS = 16;
+
+// Cada tipo tiene su propia fuente para que los grupos no mezclen tipos
+const SOURCE_IDS = Object.keys(placeTypes).map((tipo) => `lugares-${tipo}`);
+
+const getSourceId = (place) =>
+  `lugares-${placeTypes[place.id_tipo] ? place.id_tipo : TIPO_SIN_TIPO}`;
+
+// Convierte los lugares al formato que Mapbox necesita para agruparlos
+const createPlacesGeoJson = (places) => ({
+  type: "FeatureCollection",
+  features: places.map((place) => ({
+    type: "Feature",
+    properties: {
+      placeId: place.id,
+      nombre: place.nombre,
+      // null en los demás, para que el grupo prefiera el nombre de un convenio
+      nombreConvenio: place.es_convenio ? place.nombre : null,
+      color: place.tipo?.color_hex || COLOR_SIN_TIPO,
+    },
+    geometry: {
+      type: "Point",
+      coordinates: [place.longitud, place.latitud],
+    },
+  })),
+});
+
+// El grupo conserva el primer valor que encuentra entre sus lugares
+const keepFirst = (propiedad) => [
+  ["coalesce", ["accumulated"], ["get", propiedad]],
+  ["get", propiedad],
+];
+
+// Agrega la fuente que agrupa los lugares cercanos de un tipo.
+// La capa es invisible: solo sirve para que Mapbox calcule los grupos
+const addPlacesSource = (map, sourceId) => {
+  if (map.getSource(sourceId)) return;
+
+  map.addSource(sourceId, {
+    type: "geojson",
+    data: createPlacesGeoJson([]),
+    cluster: true,
+    clusterRadius: RADIO_GRUPO_PIXELES,
+    clusterMaxZoom: ZOOM_MAXIMO_GRUPOS,
+    clusterProperties: {
+      nombre: keepFirst("nombre"),
+      nombreConvenio: keepFirst("nombreConvenio"),
+      color: keepFirst("color"),
+    },
+  });
+
+  map.addLayer({
+    id: sourceId,
+    type: "circle",
+    source: sourceId,
+    paint: { "circle-opacity": 0, "circle-radius": 1 },
+  });
+};
+
+// Acerca el mapa hasta que el grupo se separa
+const zoomToCluster = (map, sourceId, clusterId, coordinates) => {
+  map
+    .getSource(sourceId)
+    .getClusterExpansionZoom(clusterId, (error, zoom) => {
+      if (error) return;
+
+      map.easeTo({ center: coordinates, zoom });
+    });
+};
+
+// Dibuja un componente de React como marcador del mapa
+const createMarker = (map, coordinates, contenido) => {
+  const el = document.createElement("div");
+  const root = createRoot(el);
+
+  root.render(contenido);
+
+  const marker = new mapboxgl.Marker(el).setLngLat(coordinates).addTo(map);
+
+  return { marker, root };
+};
+
+// OJO: root.unmount() no se puede llamar de forma síncrona, porque puede caer
+// en medio de un render de la app principal. Se difiere al siguiente tick.
+const removeMarker = ({ marker, root }) => {
+  marker.remove();
+  setTimeout(() => root.unmount(), 0);
+};
+
+// Muestra los lugares en el mapa y agrupa los del mismo tipo que están juntos.
+// fixedPlaceId: lugar que siempre se ve por separado (el destino de una ruta)
 export const usePlaceMarkers = ({
   mapRef,
+  mapReady,
   places,
-  markersRef,
+  fixedPlaceId,
   getIcon,
   onSelectPlace,
-  
 }) => {
+  const getIconRef = useRef(getIcon);
+
   useEffect(() => {
-    if (!mapRef.current) return;
+    getIconRef.current = getIcon;
+  }, [getIcon]);
 
-    // Array local de ESTA ejecución del efecto (no el de la ejecución anterior).
-    const createdMarkers = [];
+  useEffect(() => {
+    const map = mapRef.current;
 
-    places.forEach((place) => {
-      const el = document.createElement("div");
+    if (!map || !mapReady) return;
 
-      const root = createRoot(el);
+    const placesById = new Map(places.map((place) => [place.id, place]));
+    const fixedPlace = placesById.get(fixedPlaceId);
+    // Marcadores que se ven ahora, guardados por clave
+    const visibleMarkers = new Map();
 
-
-      root.render(
-        <button onClick={() => onSelectPlace(place)}>
-          <div className="flex flex-col items-center transition-all duration-200 marker-content">
-
-            <div
-              className={`relative flex items-center justify-center rounded-full ${
-                place.es_convenio
-                  ? " w-9 h-9 shadow-md"
-                  : "  w-8 h-8 opacity-80"
-              }`}
-              style={{
-                backgroundColor: place.es_convenio
-                  ? place.tipo?.color_hex
-                  : "#fff",
-                color: place.es_convenio
-                  ? "#fff"
-                  : place.tipo?.color_hex,
-                border: `1px solid ${place.tipo?.color_hex}40`,
-              }}
-            >
-              {getIcon(place.id_tipo)}
-
-              {place.es_convenio && (
-                <span className="absolute font-semibold -top-1 -right-1 text-[12px] bg-white text-[#B57A86] rounded-full px-1 shadow-sm">
-                  <GiDutchBike />
-                </span>
-              )}
-            </div>
-
-            <div
-              className={`rotate-45 -mt-1 ${
-                place.es_convenio
-                  ? "w-2 h-2"
-                  : "w-1.5 h-1.5 opacity-60"
-              }`}
-              style={{
-                backgroundColor: place.tipo?.color_hex,
-              }}
-            />
-
-            {place.es_convenio && (
-              <span
-                className="text-[9px] mt-[3px] px-2 py-[1px] rounded-full shadow-sm whitespace-nowrap"
-                style={{
-                  backgroundColor: "#fff",
-                  color: place.tipo?.color_hex,
-                }}
-              >
-                {place.nombre}
-              </span>
-            )}
-          </div>
-        </button>
+    const showPlace = (place) => {
+      visibleMarkers.set(
+        place.id,
+        createMarker(
+          map,
+          [place.longitud, place.latitud],
+          <PlaceMarker
+            place={place}
+            icon={getIconRef.current(place.id_tipo)}
+            onClick={() => onSelectPlace(place)}
+          />,
+        ),
       );
+    };
 
-      const marker = new mapboxgl.Marker(el)
-        .setLngLat([place.longitud, place.latitud])
-        .addTo(mapRef.current);
+    const showCluster = (key, sourceId, { properties, geometry }) => {
+      visibleMarkers.set(
+        key,
+        createMarker(
+          map,
+          geometry.coordinates,
+          <ClusterMarker
+            total={properties.point_count}
+            nombre={properties.nombreConvenio || properties.nombre}
+            color={properties.color}
+            onClick={() =>
+              zoomToCluster(
+                map,
+                sourceId,
+                properties.cluster_id,
+                geometry.coordinates,
+              )
+            }
+          />,
+        ),
+      );
+    };
 
-      createdMarkers.push({ marker, root });
-    });
+    // Crea los marcadores nuevos y quita los que ya no corresponden al zoom
+    const updateMarkers = () => {
+      if (!SOURCE_IDS.every((id) => map.isSourceLoaded(id))) return;
 
-    markersRef.current = createdMarkers;
+      const currentKeys = new Set(fixedPlace ? [fixedPlace.id] : []);
 
-    // Cleanup: se ejecuta automáticamente cuando `places` cambia (antes de
-    // crear los markers nuevos) o cuando el componente se desmonta.
-    // OJO: no podemos llamar root.unmount() de forma síncrona aquí, porque
-    // este cleanup puede caer en medio de un render de la app principal
-    // (React lanza "Attempted to synchronously unmount a root while React
-    // was already rendering"). Lo diferimos al siguiente tick.
-    return () => {
-      createdMarkers.forEach(({ marker, root }) => {
-        marker.remove();
-        setTimeout(() => root.unmount(), 0);
+      SOURCE_IDS.forEach((sourceId) => {
+        map.querySourceFeatures(sourceId).forEach((feature) => {
+          const { cluster, cluster_id, placeId } = feature.properties;
+          const key = cluster ? `${sourceId}-${cluster_id}` : placeId;
+
+          currentKeys.add(key);
+
+          if (visibleMarkers.has(key)) return;
+
+          if (cluster) {
+            showCluster(key, sourceId, feature);
+          } else if (placesById.has(placeId)) {
+            showPlace(placesById.get(placeId));
+          }
+        });
+      });
+
+      visibleMarkers.forEach((item, key) => {
+        if (currentKeys.has(key)) return;
+
+        removeMarker(item);
+        visibleMarkers.delete(key);
       });
     };
-  }, [places]);
+
+    SOURCE_IDS.forEach((sourceId) => {
+      const lugaresDelTipo = places.filter(
+        (place) => place !== fixedPlace && getSourceId(place) === sourceId,
+      );
+
+      addPlacesSource(map, sourceId);
+      map.getSource(sourceId).setData(createPlacesGeoJson(lugaresDelTipo));
+    });
+
+    if (fixedPlace) showPlace(fixedPlace);
+
+    map.on("render", updateMarkers);
+
+    return () => {
+      map.off("render", updateMarkers);
+      visibleMarkers.forEach(removeMarker);
+    };
+  }, [mapRef, mapReady, places, fixedPlaceId, onSelectPlace]);
 };
