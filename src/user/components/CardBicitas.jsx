@@ -29,6 +29,9 @@ function CardBicitas({
 
   const completadas = bicitasProgress ? bicitasProgress.puntoActual - 1 : 0;
 
+  // Tiempo que falta para llegar a la siguiente parada
+  const tiempoRestante = minutes != null ? `${minutes} min` : null;
+
   return (
     <div
       className="relative flex flex-col rounded-3xl px-5
@@ -96,7 +99,7 @@ shadow-lg bg-cover bg-center "
             descripcion={rutas[0].descripcion}
             tiempo={
               bicitasProgress?.ruta?.id === rutas[0].id
-                ? (minutes ?? rutas[0].tiempo_estimado)
+                ? tiempoRestante || rutas[0].tiempo_estimado
                 : rutas[0].tiempo_estimado
             }
             distancia={
@@ -125,7 +128,7 @@ shadow-lg bg-cover bg-center "
               descripcion={ruta.descripcion}
               tiempo={
                 bicitasProgress?.ruta?.id === ruta.id
-                  ? (minutes ?? ruta.tiempo_estimado)
+                  ? tiempoRestante || ruta.tiempo_estimado
                   : ruta.tiempo_estimado
               }
               distancia={

@@ -166,9 +166,11 @@ function Card({
             {tipo?.nombre?.toUpperCase()}
           </p>
           {/* TIEMPO */}
-          <p className="text-gray-400 text-xs mt-1 tracking-wide">
-            {minutes} minutos | {km} km
-          </p>
+          {minutes && (
+            <p className="text-gray-400 text-xs mt-1 tracking-wide">
+              Aprox. {minutes} min | {km} km
+            </p>
+          )}
         </div>
       </div>
       {/* PUEDEN SER VARIAS PROMOCIONES  */}

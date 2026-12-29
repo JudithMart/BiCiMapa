@@ -13,10 +13,10 @@ export const AuthProvider = ({ children }) => {
 
   const isAdmin = userData?.rol === "admin";
 
+  // Actualiza la sesión sin volver a mostrar la pantalla de carga: así el mapa
+  // no se reinicia (ni cuenta otra carga en Mapbox) al regresar a la pestaña
   const refreshUser = async () => {
     try {
-      setLoading(true);
-
       const { user } = await getCurrentUser();
 
       if (!user) {

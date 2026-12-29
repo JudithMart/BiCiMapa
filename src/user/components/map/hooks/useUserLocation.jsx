@@ -3,12 +3,7 @@ import { useEffect } from "react";
 import mapboxgl from "mapbox-gl";
 import { createRoot } from "react-dom/client";
 import { MdDirectionsBike } from "react-icons/md";
-import { findClosestPointIndex } from "../utils/routeProgress";
-import {
-  drawProgressRoute,
-  clearRoutes,
-  clearBicitasMarker,
-} from "../utils/mapRoutes";
+import { distanceInMeters } from "../utils/geo";
 
 export const useUserLocation = ({
   mapRef,
@@ -17,36 +12,18 @@ export const useUserLocation = ({
   bicitasProgressRef,
   setLlegaste,
   userMarkerRef,
-  routeCoordinatesRef,
   mapReady,
   setLocationReady,
   setLocationStatus,
-  routeColorRef,
   setBicitasProgress,
   advanceRoute,
 
   finishRuta,
-  lastClosestIndexRef,
   bikeIconRef,
   setArrivedPlace,
-  lastProgressCoordsRef
+  trackUserPosition,
+  resetRoute,
 }) => {
-  const distanceInMeters = (origin, destination) => {
-    const toRadians = (value) => (value * Math.PI) / 180;
-    const earthRadius = 6371000;
-
-    const deltaLat = toRadians(destination[1] - origin[1]);
-    const deltaLng = toRadians(destination[0] - origin[0]);
-    const lat1 = toRadians(origin[1]);
-    const lat2 = toRadians(destination[1]);
-
-    const a =
-      Math.sin(deltaLat / 2) ** 2 +
-      Math.cos(lat1) * Math.cos(lat2) * Math.sin(deltaLng / 2) ** 2;
-
-    return 2 * earthRadius * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  };
-
   useEffect(() => {
     if (!mapRef.current) return;
     if (!mapReady) return;
@@ -111,17 +88,12 @@ export const useUserLocation = ({
                   setBicitasProgress(null);
 
                   setLlegaste(false);
-                  clearRoutes(mapRef.current);
-                  clearBicitasMarker();
-
-                  routeCoordinatesRef.current = null;
+                  resetRoute();
 
                   if (bicitasProgressRef.current) {
                     // NUEVO
                     bicitasProgressRef.current.procesando = false;
                   }
-
-                  console.log(JSON.stringify(routeCoordinatesRef.current));
 
                   return;
                 }
@@ -145,92 +117,15 @@ export const useUserLocation = ({
                 setLlegaste(false);
 
                 setTimeout(() => {
+                  // La ruta pudo cancelarse durante la espera
+                  if (!bicitasProgressRef.current) return;
+
                   bicitasProgressRef.current.procesando = false;
                 }, 3000);
               }
             }
 
-            //agregado
-
-            if (routeCoordinatesRef.current?.length) {
-              const accuracy = position.coords.accuracy;
-              const lecturaConfiable = !accuracy || accuracy <= 30;
-
-              const movimientoMinimoParaEvaluar = 8;
-
-              const distanciaMovimientoReal = lastProgressCoordsRef.current
-                ? distanceInMeters(lastProgressCoordsRef.current, newCoords)
-                : movimientoMinimoParaEvaluar; // primera lectura: asume el mínimo
-
-              const seMovioLoSuficiente =
-                !lastProgressCoordsRef.current ||
-                distanciaMovimientoReal >= movimientoMinimoParaEvaluar;
-
-              if (lecturaConfiable && seMovioLoSuficiente) {
-                lastProgressCoordsRef.current = newCoords;
-
-                const closestIndex = findClosestPointIndex(
-                  newCoords,
-                  routeCoordinatesRef.current,
-                  lastClosestIndexRef.current,
-                );
-
-                const puntoAnterior =
-                  routeCoordinatesRef.current[lastClosestIndexRef.current];
-                const puntoNuevo = routeCoordinatesRef.current[closestIndex];
-
-                const distanciaAvance =
-                  puntoAnterior && puntoNuevo
-                    ? distanceInMeters(puntoAnterior, puntoNuevo)
-                    : 0;
-
-                const distanciaMinima = 6;
-
-                // NUEVO: el tope ya no es fijo — no puede avanzar en la ruta más de
-                // ~3x lo que realmente te moviste (margen para curvas), con un piso
-                // de 30m para no ser demasiado estricto en el primer movimiento.
-                const saltoMaximo = Math.max(30, distanciaMovimientoReal * 3);
-
-                const avanzoSuficiente =
-                  closestIndex > lastClosestIndexRef.current &&
-                  distanciaAvance >= distanciaMinima &&
-                  distanciaAvance <= saltoMaximo;
-
-                console.log(
-                  "movReal:",
-                  distanciaMovimientoReal.toFixed(1),
-                  "distanciaAvance:",
-                  distanciaAvance.toFixed(1),
-                  "saltoMaximo:",
-                  saltoMaximo.toFixed(1),
-                  "avanzoSuficiente:",
-                  avanzoSuficiente,
-                ); // NUEVO, temporal
-
-                if (avanzoSuficiente) {
-                  lastClosestIndexRef.current = closestIndex;
-
-                  const traveled = routeCoordinatesRef.current.slice(
-                    0,
-                    closestIndex + 1,
-                  );
-                  const remaining =
-                    routeCoordinatesRef.current.slice(closestIndex);
-
-                  drawProgressRoute({
-                    map: mapRef.current,
-                    traveled,
-                    remaining,
-                    color: routeColorRef.current,
-                  });
-                }
-              } else if (!lecturaConfiable) {
-                console.log(
-                  "Lectura GPS descartada por baja precisión:",
-                  accuracy,
-                );
-              }
-            }
+            trackUserPosition(newCoords, position.coords.accuracy);
 
             if (userMarkerRef.current) {
               userMarkerRef.current.setLngLat(newCoords);
@@ -303,15 +198,15 @@ export const useUserLocation = ({
     bicitasProgressRef,
     setLlegaste,
     setUserLocation,
-    routeCoordinatesRef,
     userLocationRef,
     userMarkerRef,
-    routeColorRef,
     setLocationReady,
     setLocationStatus,
     advanceRoute,
 
     finishRuta,
     setBicitasProgress,
+    trackUserPosition,
+    resetRoute,
   ]);
 };

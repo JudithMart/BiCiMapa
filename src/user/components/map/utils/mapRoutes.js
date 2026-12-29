@@ -3,19 +3,34 @@ import mapboxgl from "mapbox-gl";
 import { createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { MdOutlineElectricBike } from "react-icons/md";
+import { getTraveledFraction } from "./routeProgress";
 
-let progress = 0;
+export const BICITAS_COLOR = "#B57A86";
+
+const ROUTE_SOURCE = "route";
+const TRAVELED_LAYER = "route-traveled";
+const REMAINING_LAYER = "route-remaining";
+const DURACION_ANIMACION_MS = 1200;
 
 let bicitasMarker = null;
-const traveledId = "route-traveled";
-const remainingId = "route-remaining";
+let animationId = null;
 
+const stopRouteAnimation = () => {
+  if (animationId) cancelAnimationFrame(animationId);
+  animationId = null;
+};
+
+// Quita del mapa el trazo de la ruta
 export const clearRoutes = (map) => {
-  ["route", "route-traveled", "route-remaining"].forEach((id) => {
-    if (map.getLayer(id)) map.removeLayer(id);
+  stopRouteAnimation();
 
-    if (map.getSource(id)) map.removeSource(id);
+  if (!map) return;
+
+  [REMAINING_LAYER, TRAVELED_LAYER].forEach((id) => {
+    if (map.getLayer(id)) map.removeLayer(id);
   });
+
+  if (map.getSource(ROUTE_SOURCE)) map.removeSource(ROUTE_SOURCE);
 };
 
 export const clearBicitasMarker = () => {
@@ -25,246 +40,8 @@ export const clearBicitasMarker = () => {
   }
 };
 
-export const animateRoute = ({ map, coordinates, color = "#B57A86" }) => {
-  const partialRoute = {
-    type: "Feature",
-    geometry: {
-      type: "LineString",
-      coordinates: [],
-    },
-  };
-
-  // Eliminar anterior
-  clearRoutes(map);
-
-  map.addSource("route", {
-    type: "geojson",
-    data: partialRoute,
-  });
-
-  map.addLayer({
-    id: "route",
-    type: "line",
-    source: "route",
-    paint: {
-      "line-color": color,
-      "line-width": 4,
-      "line-opacity": 0.8,
-    },
-  });
-
-  progress = 0;
-
-  function step() {
-    if (progress < coordinates.length) {
-      partialRoute.geometry.coordinates.push(coordinates[progress]);
-
-      map.getSource("route").setData(partialRoute);
-
-      progress++;
-      requestAnimationFrame(step);
-    }
-  }
-
-  step();
-};
-
-export const drawRoute = async ({
-  map,
-  start,
-  end,
-  color,
-  routeCoordinatesRef,
-   lastClosestIndexRef,
-}) => {
- const url = `https://api.mapbox.com/directions/v5/mapbox/cycling/${start.join(",")};${end.join(",")}?geometries=geojson&overview=full&access_token=${mapboxgl.accessToken}`;
-
-  const res = await fetch(url);
-  const data = await res.json();
-
-  if (!data.routes?.[0]) return null;
-
-  const route = data.routes[0].geometry;
-
-  routeCoordinatesRef.current = route.coordinates;
-  if (lastClosestIndexRef) lastClosestIndexRef.current = 0;
-
-  animateRoute({
-    map,
-    coordinates: route.coordinates,
-    color,
-  });
-
-  const bounds = new mapboxgl.LngLatBounds();
-
-  route.coordinates.forEach((coord) => {
-    bounds.extend(coord);
-  });
-
-  map.fitBounds(bounds, {
-    padding: 80,
-  });
-
-  return data.routes[0];
-};
-
-export const isUserOffRoute = (routeCoordinates, userCoords) => {
-  if (!routeCoordinates) return false;
-
-  const threshold = 0.0003;
-
-  return !routeCoordinates.some((coord) => {
-    const distance = Math.sqrt(
-      Math.pow(coord[0] - userCoords[0], 2) +
-        Math.pow(coord[1] - userCoords[1], 2),
-    );
-
-    return distance < threshold;
-  });
-};
-
-export const drawBicitasRoute = async ({
-  map,
-  start,
-  ruta,
-  routeCoordinatesRef,
-}) => {
-  try {
-    // Ordenar lugares
-    const lugaresOrdenados = [...ruta.ruta_lugar]
-      .sort((a, b) => a.orden - b.orden)
-      .map((item) => [item.lugar.longitud, item.lugar.latitud]);
-
-    // Inicio usuario + puntos ruta
-    const coordinates = [start, ...lugaresOrdenados];
-
-    const coordsString = coordinates.map((coord) => coord.join(",")).join(";");
-
-    const url = `https://api.mapbox.com/directions/v5/mapbox/cycling/${coordsString}?geometries=geojson&overview=full&access_token=${mapboxgl.accessToken}`;
-    const res = await fetch(url);
-    const data = await res.json();
-
-    if (!data.routes?.length) return;
-
-    const route = data.routes[0].geometry.coordinates;
-
-    routeCoordinatesRef.current = route;
-
-    // borrar anterior
-    clearRoutes(map);
-
-    map.addSource("route", {
-      type: "geojson",
-      data: {
-        type: "Feature",
-        geometry: {
-          type: "LineString",
-          coordinates: route,
-        },
-      },
-    });
-
-    map.addLayer({
-      id: "route",
-      type: "line",
-      source: "route",
-      layout: {
-        "line-join": "round",
-        "line-cap": "round",
-      },
-      paint: {
-        "line-color": "#B57A86",
-        "line-width": 5,
-      },
-    });
-  } catch (error) {
-    console.error(error);
-  }
-};
-export const drawProgressRoute = ({ map, traveled, remaining, color }) => {
- console.log("drawProgressRoute ejecutándose, isStyleLoaded:", map.isStyleLoaded()); // NUEVO
-  if (!map.isStyleLoaded()) return;
-
-
-  if (map.getLayer("route")) map.removeLayer("route");
-  if (map.getSource("route")) map.removeSource("route");
-
-  const traveledData = {
-    type: "Feature",
-    geometry: {
-      type: "LineString",
-      coordinates: traveled,
-    },
-  };
-
-  const remainingData = {
-    type: "Feature",
-    geometry: {
-      type: "LineString",
-      coordinates: remaining,
-    },
-  };
-
-  if (!map.getSource(traveledId)) {
-    map.addSource(traveledId, {
-      type: "geojson",
-      data: traveledData,
-    });
-
-    map.addLayer({
-      id: traveledId,
-      type: "line",
-      source: traveledId,
-      paint: {
-        "line-color": "#CFCFCF",
-        "line-width": 6,
-      },
-    });
-  } else {
-    map.getSource(traveledId).setData(traveledData);
-  }
-
-  if (!map.getSource(remainingId)) {
-    map.addSource(remainingId, {
-      type: "geojson",
-      data: remainingData,
-    });
-
-    map.addLayer({
-      id: remainingId,
-      type: "line",
-      source: remainingId,
-      paint: {
-        "line-color": color,
-        "line-width": 6,
-      },
-    });
-  } else {
-    map.getSource(remainingId).setData(remainingData);
-  }
-};
-export const drawSingleBicitasRoute = async ({
-  map,
-  start,
-  lugar,
-  routeCoordinatesRef,
-}) => {
-  const end = [lugar.longitud, lugar.latitud];
-
- const url = `https://api.mapbox.com/directions/v5/mapbox/cycling/${start.join(
-  ",",
-)};${end.join(",")}?geometries=geojson&overview=full&access_token=${mapboxgl.accessToken}`;
-
-  const res = await fetch(url);
-  const data = await res.json();
-
-  if (!data.routes?.length) return;
-
-  const route = data.routes[0].geometry.coordinates;
-
-  routeCoordinatesRef.current = route;
-
-  clearRoutes(map);
+// Marca en el mapa la siguiente parada de la ruta BiCitas
+export const drawBicitasMarker = (map, coordinates) => {
   clearBicitasMarker();
 
   const el = document.createElement("div");
@@ -279,7 +56,7 @@ export const drawSingleBicitasRoute = async ({
           width: "30px",
           height: "30px",
           borderRadius: "50%",
-          background: "#B57A86",
+          background: BICITAS_COLOR,
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
@@ -292,26 +69,99 @@ export const drawSingleBicitasRoute = async ({
     ),
   );
 
-  bicitasMarker = new mapboxgl.Marker(el).setLngLat(end).addTo(map);
+  bicitasMarker = new mapboxgl.Marker(el).setLngLat(coordinates).addTo(map);
+};
 
-  map.addSource("route", {
+// Oculta una parte del color intenso; debajo queda el trazo decolorado
+const hideRouteSection = (map, desde, hasta) => {
+  if (!map.getLayer(REMAINING_LAYER)) return;
+
+  map.setPaintProperty(REMAINING_LAYER, "line-trim-offset", [desde, hasta]);
+};
+
+// Decolora la parte de la ruta que el usuario ya recorrió
+export const fadeTraveledRoute = (map, route) => {
+  stopRouteAnimation();
+  hideRouteSection(map, 0, getTraveledFraction(route));
+};
+
+// Hace aparecer el trazo desde el inicio hasta el destino
+const animateRoute = (map, route) => {
+  const inicio = performance.now();
+
+  const step = (ahora) => {
+    const avance = Math.min(
+      1,
+      Math.max(0, (ahora - inicio) / DURACION_ANIMACION_MS),
+    );
+
+    if (avance === 1) {
+      fadeTraveledRoute(map, route);
+      return;
+    }
+
+    hideRouteSection(map, avance, 1);
+    animationId = requestAnimationFrame(step);
+  };
+
+  animationId = requestAnimationFrame(step);
+};
+
+// Dibuja la ruta en dos capas: una decolorada y otra intensa encima
+export const drawRoute = (map, route, color = BICITAS_COLOR) => {
+  clearRoutes(map);
+
+  map.addSource(ROUTE_SOURCE, {
     type: "geojson",
+    lineMetrics: true, // necesario para ocultar solo una parte de la línea
     data: {
       type: "Feature",
       geometry: {
         type: "LineString",
-        coordinates: route,
+        coordinates: route.coordinates,
       },
     },
   });
 
+  const layout = { "line-join": "round", "line-cap": "round" };
+
   map.addLayer({
-    id: "route",
+    id: TRAVELED_LAYER,
     type: "line",
-    source: "route",
+    source: ROUTE_SOURCE,
+    layout,
     paint: {
-      "line-color": "#B57A86",
+      "line-color": color,
       "line-width": 5,
+      "line-opacity": 0.3,
     },
+  });
+
+  map.addLayer({
+    id: REMAINING_LAYER,
+    type: "line",
+    source: ROUTE_SOURCE,
+    layout,
+    paint: {
+      "line-color": color,
+      "line-width": 5,
+      "line-trim-offset": [0, getTraveledFraction(route)],
+    },
+  });
+
+  // Una ruta ya empezada se muestra directamente con su avance
+  if (!route.recorrido) animateRoute(map, route);
+};
+
+// Acomoda el mapa para que se vea la ruta completa
+export const fitRoute = (map, route) => {
+  const bounds = new mapboxgl.LngLatBounds();
+
+  route.coordinates.forEach((coord) => {
+    bounds.extend(coord);
+  });
+
+  map.fitBounds(bounds, {
+    padding: 80,
   });
 };

@@ -21,16 +21,8 @@ import { getNovedadActiva } from "../../../services/new_features.service";
 import Card from "./../Card";
 import CardBicitas from "./../CardBicitas";
 
-import { useBicitasRoutes } from "./hooks/useBicitasRoutes";
-
-import {
-  drawRoute,
-  drawSingleBicitasRoute,
-  clearRoutes,
-  clearBicitasMarker,
-} from "./utils/mapRoutes";
-
-import { calculateRouteInfo } from "./utils/calculateRouteInfo";
+import { estimateRouteInfo } from "./utils/estimateRouteInfo";
+import { useRouteTracking } from "./hooks/useRouteTracking";
 import { useMapInitialization } from "./hooks/useMapInitialization";
 import { useUserLocation } from "./hooks/useUserLocation.jsx";
 import { usePlaceMarkers } from "./hooks/usePlaceMarkers.jsx";
@@ -53,6 +45,7 @@ const allende = {
 
 function MapView() {
   const location = useLocation();
+  const { userData } = useAuth();
   const mapRef = useRef(null);
   const mapContainerRef = useRef(null);
   const [places, setPlaces] = useState([]);
@@ -64,16 +57,7 @@ function MapView() {
   const [search, setSearch] = useState("");
   const [selectedType, setSelectedType] = useState(null);
 
-  const lastClosestIndexRef = useRef(0);
-
   const bikeIconRef = useRef(null);
-
-  const lastProgressCoordsRef = useRef(null);
-
-  const [bicitasRouteInfo, setBicitasRouteInfo] = useState({
-    minutes: null,
-    km: null,
-  });
 
   const tipos = [
     {
@@ -117,19 +101,12 @@ function MapView() {
 
   const [selectedPlace, setSelectedPlace] = useState(null);
   const userMarkerRef = useRef(null);
-  const routeCoordinatesRef = useRef(null);
-
-  const lastRecalcRef = useRef(0);
-
-  const selectedPlaceRef = useRef(null);
 
   const [showBicitasCard, setShowBicitasCard] = useState(false);
   const [selectedRuta, setSelectedRuta] = useState(null);
 
   const [mapReady, setMapReady] = useState(false);
   const [locationReady, setLocationReady] = useState(false);
-
-  const lastDrawnPointRef = useRef(null); // NUEVO
 
   const getIcon = (type) => {
     const Icon = placeTypes[type]?.icon;
@@ -149,11 +126,15 @@ function MapView() {
     bicitasProgressRef.current = bicitasProgress;
   }, [bicitasProgress]);
 
-  const bicitasRutasInfo = useBicitasRoutes({
-    showBicitasCard,
-    rutas,
-    userLocation,
-  });
+  // Dibujo y avance de las rutas en el mapa
+  const {
+    remainingInfo,
+    drawPlaceRoute,
+    drawBicitasLeg,
+    hideRoute,
+    resetRoute,
+    trackUserPosition,
+  } = useRouteTracking({ mapRef, userLocationRef, bicitasProgressRef });
 
   useEffect(() => {
     const fetchRutas = async () => {
@@ -172,8 +153,16 @@ function MapView() {
 
   const [activeRuta, setActiveRuta] = useState(null);
 
+  // Recupera la ruta activa al entrar o cuando cambia la sesión
   useEffect(() => {
     const fetchData = async () => {
+      if (!userData?.id) {
+        setActiveRuta(null);
+        setBicitasProgress(null);
+        resetRoute();
+        return;
+      }
+
       const active = await getActiveRuta();
 
       if (active.ruta) {
@@ -201,75 +190,20 @@ function MapView() {
     };
 
     fetchData();
-  }, []);
+  }, [userData?.id, resetRoute]);
 
-  const rutasMostrar = activeRuta
-    ? [activeRuta.ruta]
-    : bicitasRutasInfo.length
-      ? bicitasRutasInfo
-      : rutas;
+  const rutasMostrar = activeRuta ? [activeRuta.ruta] : rutas;
 
+  // Dibuja el tramo hacia la parada actual cada vez que cambia
   useEffect(() => {
-    const fetchBicitasInfo = async () => {
-      if (
-        !bicitasProgress ||
-        !userLocationRef.current ||
-        !bicitasProgress.lugarActual
-      ) {
-        setBicitasRouteInfo({
-          minutes: null,
-          km: null,
-        });
+    if (!bicitasProgress?.lugarActual || !mapReady) return;
 
-        return;
-      }
+    drawBicitasLeg(bicitasProgress);
+  }, [bicitasProgress, userLocation, mapReady, drawBicitasLeg]);
 
-      const info = await calculateRouteInfo(userLocationRef.current, [
-        bicitasProgress.lugarActual.longitud,
-        bicitasProgress.lugarActual.latitud,
-      ]);
-
-      setBicitasRouteInfo(info);
-    };
-
-    fetchBicitasInfo();
-  }, [bicitasProgress, userLocation]);
-  //------------
-  // NUEVO: dibuja (o redibuja) la ruta al punto actual cada vez que cambia
-
-  useEffect(() => {
-    const autoDrawRoute = async () => {
-      if (!bicitasProgress?.lugarActual) return;
-      if (!userLocationRef.current) return;
-      if (!mapRef.current || !mapReady) return;
-
-      const puntoKey = `${bicitasProgress.usuarioRutaId}-${bicitasProgress.puntoActual}`;
-
-      if (lastDrawnPointRef.current === puntoKey) return; // ya está pintado
-
-      lastDrawnPointRef.current = puntoKey;
-      lastClosestIndexRef.current = 0;
-
-      await drawSingleBicitasRoute({
-        map: mapRef.current,
-        start: userLocationRef.current,
-        lugar: bicitasProgress.lugarActual,
-        routeCoordinatesRef,
-      });
-    };
-
-    autoDrawRoute();
-  }, [bicitasProgress, userLocation, mapReady]);
   // Estado para el usuario
   //--------
-  const { userData } = useAuth();
   const [isFavorite, setIsFavorite] = useState(false);
-  // Obtener usuario solo una vez al montar
-
-  useEffect(() => {
-    selectedPlaceRef.current = selectedPlace;
-  }, [selectedPlace]);
-  //------------
   //------------
   // Actualizar isFavorite cuando cambie el usuario o el lugar seleccionado
   useEffect(() => {
@@ -286,8 +220,6 @@ function MapView() {
   }, [userData?.id, selectedPlace?.id]);
   //------------
 
-  const routeColorRef = useRef("#B57A86");
-  //------------
   const handleDrawRoute = async (place) => {
     if (!userLocationRef.current || !mapRef.current) {
       alert("Ubicación no disponible");
@@ -297,16 +229,10 @@ function MapView() {
     setSelectedPlace(null);
     // cerrar modal de novedades si está abierto
     setShowNovedad(false);
-    routeColorRef.current = place.tipo?.color_hex || "#B57A86";
 
-    await drawRoute({
-      map: mapRef.current,
-      start: userLocationRef.current,
-      end: [place.longitud, place.latitud],
-      color: place.tipo?.color_hex,
-      routeCoordinatesRef,
-      lastClosestIndexRef,
-    });
+    const dibujada = await drawPlaceRoute(place);
+
+    if (!dibujada) alert("No se pudo calcular la ruta, intenta de nuevo.");
   };
   //------------
   const handleGoToAllende = async () => {
@@ -344,7 +270,7 @@ function MapView() {
     const rutaOrdenada = [...ruta.ruta_lugar].sort((a, b) => a.orden - b.orden);
     const lugarActual = rutaOrdenada[progresoData.punto_actual - 1];
 
-    setBicitasProgress({
+    const nuevoProgreso = {
       usuarioRutaId: progresoData.id,
 
       ruta,
@@ -352,7 +278,13 @@ function MapView() {
       puntoActual: progresoData.punto_actual,
 
       lugarActual: lugarActual.lugar,
-    });
+    };
+
+    bicitasProgressRef.current = nuevoProgreso;
+    setBicitasProgress(nuevoProgreso);
+
+    // "Continuar ruta" vuelve a mostrar el trazo aunque se haya borrado
+    await drawBicitasLeg(nuevoProgreso, { redibujar: true });
   };
 
   //------------
@@ -382,11 +314,7 @@ function MapView() {
     setSelectedRuta(null);
 
     // Limpiar mapa
-    clearRoutes(mapRef.current);
-    clearBicitasMarker();
-    routeCoordinatesRef.current = null;
-    lastClosestIndexRef.current = 0;
-    lastDrawnPointRef.current = null;
+    resetRoute();
 
     // Refrescar lista de rutas disponibles (ahora sin ninguna "activa")
     const all = await getRutas();
@@ -394,29 +322,15 @@ function MapView() {
   };
 
   //------------
-  const [routeInfo, setRouteInfo] = useState({ minutes: null, km: null });
-
-  useEffect(() => {
-    const fetchRouteInfo = async () => {
-      if (!selectedPlace || !userLocationRef.current) {
-        setRouteInfo({
-          minutes: null,
-          km: null,
-        });
-
-        return;
-      }
-
-      const info = await calculateRouteInfo(userLocationRef.current, [
-        selectedPlace.longitud,
-        selectedPlace.latitud,
-      ]);
-
-      setRouteInfo(info);
-    };
-
-    fetchRouteInfo();
-  }, [selectedPlace]);
+  // Tiempo y distancia aproximados hacia el lugar seleccionado
+  const routeInfo = useMemo(
+    () =>
+      estimateRouteInfo(
+        userLocation,
+        selectedPlace && [selectedPlace.longitud, selectedPlace.latitud],
+      ),
+    [userLocation, selectedPlace],
+  );
 
   //------------
 
@@ -508,21 +422,16 @@ function MapView() {
     bicitasProgressRef,
     setLlegaste,
     userMarkerRef,
-    routeCoordinatesRef,
-    routeColorRef,
-    selectedPlaceRef,
-    lastRecalcRef,
-    handleDrawRoute,
     setLocationReady,
     locationReady,
     mapReady,
     setBicitasProgress,
     advanceRoute,
     finishRuta,
-    lastClosestIndexRef,
     bikeIconRef,
     setArrivedPlace,
-    lastProgressCoordsRef,
+    trackUserPosition,
+    resetRoute,
   });
   //------------
   usePlaceMarkers({
@@ -699,8 +608,7 @@ function MapView() {
                 key={tipo.id}
                 onClick={() => {
                   setSelectedType(selectedType === tipo.id ? null : tipo.id);
-                  clearRoutes(mapRef.current);
-                  routeCoordinatesRef.current = null;
+                  hideRoute();
                 }}
                 className="flex items-center gap-2 px-5 py-2 rounded-full "
                 style={{
@@ -845,8 +753,8 @@ function MapView() {
                     ? selectedRuta.ruta_lugar?.map((rl) => rl.lugar) || []
                     : []
                 }
-                minutes={bicitasRouteInfo.minutes}
-                km={bicitasRouteInfo.km}
+                minutes={remainingInfo.minutes}
+                km={remainingInfo.km}
                 userData={userData}
               />
             </div>
