@@ -1,0 +1,83 @@
+// src/user/components/map/FilterBar.jsx
+import { useState } from "react";
+import { LuLayoutGrid } from "react-icons/lu";
+import MoreFilters from "./MoreFilters";
+
+// Botón redondeado de la barra de filtros
+function FilterChip({ icon, label, color, isSelected, onClick }) {
+  const Icon = icon;
+
+  return (
+    <button
+      onClick={onClick}
+      aria-pressed={isSelected}
+      className="flex items-center gap-2 px-5 py-2 rounded-full"
+      style={{
+        backgroundColor: isSelected ? color : "rgba(255,255,255,.95)",
+        color: isSelected ? "#fff" : "#555",
+        border: `1px solid ${color}30`,
+      }}
+    >
+      <Icon />
+      <span className="text-xs font-medium whitespace-nowrap">{label}</span>
+    </button>
+  );
+}
+
+// Filtros del mapa: experiencias, "Para tu bici" y el resto dentro de "Más".
+// filters: ver buildMapFilters
+function FilterBar({ filters, selectedId, es_premium, onSelect }) {
+  const [showMore, setShowMore] = useState(false);
+  const { principales, experiencias, servicios } = filters;
+
+  // Filtro elegido dentro de "Más"; su nombre reemplaza al del botón
+  const selectedInMore = [...experiencias, ...servicios].find(
+    ({ id }) => id === selectedId,
+  );
+
+  // Tocar el filtro elegido lo quita
+  const handleSelect = (id) => {
+    setShowMore(false);
+    onSelect(id === selectedId ? null : id);
+  };
+
+  return (
+    <>
+      <div className="fixed top-28 z-40 overflow-x-auto scrollbar-hide left-4 right-4 md:items-center flex md:justify-center">
+        <div className="flex gap-2 w-max">
+          {principales.map((filter) => (
+            <FilterChip
+              key={filter.id}
+              icon={filter.icon}
+              label={filter.label}
+              color={filter.color}
+              isSelected={selectedId === filter.id}
+              onClick={() => handleSelect(filter.id)}
+            />
+          ))}
+
+          <FilterChip
+            icon={selectedInMore?.icon || LuLayoutGrid}
+            label={selectedInMore?.label || "Más"}
+            color={selectedInMore?.color || "#B57A86"}
+            isSelected={!!selectedInMore}
+            onClick={() => setShowMore(true)}
+          />
+        </div>
+      </div>
+
+      {showMore && (
+        <MoreFilters
+          experiencias={experiencias}
+          servicios={servicios}
+          selectedId={selectedId}
+          es_premium={es_premium}
+          onSelect={handleSelect}
+          onClose={() => setShowMore(false)}
+        />
+      )}
+    </>
+  );
+}
+
+export default FilterBar;

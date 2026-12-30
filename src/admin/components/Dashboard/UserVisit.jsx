@@ -1,5 +1,8 @@
 import { IoClose } from "react-icons/io5";
 
+// Forma en que se registró una visita
+const METODOS = { pregunta: "Pregunta", qr: "Promoción" };
+
 
 function UserVisit({ user, visits, loading, error, onClose }) {
   if (!user) return null;
@@ -72,6 +75,16 @@ function UserVisit({ user, visits, loading, error, onClose }) {
                     </p>
                     <p className="text-sm font-semibold text-primary">
                       {lugar.visitas_mes}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] uppercase tracking-wide text-gray-400">
+                      Última
+                    </p>
+                    <p className="text-sm font-semibold text-primary">
+                      {METODOS[lugar.ultimo_metodo] || "Código"}
+                      {lugar.ultima_distancia != null &&
+                        ` · a ${lugar.ultima_distancia} m`}
                     </p>
                   </div>
                 </div>

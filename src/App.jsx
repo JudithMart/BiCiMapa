@@ -15,6 +15,7 @@ import { useAuth } from "./context/AuthContext";
 import Validation from "./user/pages/Validation";
 import Favorites from "./user/pages/Favorites";
 import ProtectedRoute from "./user/components/ProtectedRoute";
+import ActivePremiumRoute from "./user/components/ActivePremiumRoute";
 import NotFound from "./shared/components/NotFound";
 import ResetPassword from "./user/pages/ResetPassword";
 
@@ -27,6 +28,7 @@ import AdminPromotionPage from "./admin/pages/AdminPromotionPage";
 
 import AdminBicitasRoutesPage from "./admin/pages/AdminBicitasRoutesPage";
 import AdminChallengePage from "./admin/pages/AdminChallengePage";
+import AdminExperiencePage from "./admin/pages/AdminExperiencePage";
 import AdminFeaturesPage from "./admin/pages/AdminFeaturesPage";
 
 function App() {
@@ -69,7 +71,7 @@ function App() {
               path="/"
               element={
                 <ProtectedRoute>
-                  <MapView />
+                  <MapView onLoginClick={handleShowLogin} />
                 </ProtectedRoute>
               }
             />
@@ -77,7 +79,7 @@ function App() {
               path="/mapa"
               element={
                 <ProtectedRoute>
-                  <MapView />
+                  <MapView onLoginClick={handleShowLogin} />
                 </ProtectedRoute>
               }
             />
@@ -85,7 +87,9 @@ function App() {
               path="/perfil"
               element={
                 <ProtectedRoute>
-                  <Profile />
+                  <ActivePremiumRoute>
+                    <Profile />
+                  </ActivePremiumRoute>
                 </ProtectedRoute>
               }
             />
@@ -93,7 +97,9 @@ function App() {
               path="/guardados"
               element={
                 <ProtectedRoute>
-                  <Favorites />
+                  <ActivePremiumRoute>
+                    <Favorites />
+                  </ActivePremiumRoute>
                 </ProtectedRoute>
               }
             />
@@ -107,7 +113,9 @@ function App() {
               path="/promociones"
               element={
                 <ProtectedRoute>
-                  <PromotionsList />
+                  <ActivePremiumRoute>
+                    <PromotionsList />
+                  </ActivePremiumRoute>
                 </ProtectedRoute>
               }
             />
@@ -116,7 +124,9 @@ function App() {
               path="/promociones/:slug"
               element={
                 <ProtectedRoute>
-                  <Coupons />
+                  <ActivePremiumRoute>
+                    <Coupons />
+                  </ActivePremiumRoute>
                 </ProtectedRoute>
               }
             />
@@ -124,7 +134,9 @@ function App() {
               path="/validacion/:promocionId"
               element={
                 <ProtectedRoute>
-                  <Validation />
+                  <ActivePremiumRoute>
+                    <Validation />
+                  </ActivePremiumRoute>
                 </ProtectedRoute>
               }
             />
@@ -170,6 +182,10 @@ function App() {
               <Route
                 path="/bicitas_historicas_manager/bicitas/retos"
                 element={<AdminChallengePage />}
+              />
+              <Route
+                path="/bicitas_historicas_manager/bicitas/experiencias"
+                element={<AdminExperiencePage />}
               />
                <Route
                 path="/bicitas_historicas_manager/bicitas/novedades"

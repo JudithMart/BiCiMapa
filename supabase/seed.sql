@@ -128,3 +128,33 @@ insert into public.reto_lugares (id_reto, id_lugar) values
 
 insert into public.novedades_bicitas (titulo, descripcion, fecha_inicio, fecha_fin)
 values ('Novedad de prueba', 'Estás usando la base de datos local.', current_date, current_date + 30);
+
+-- ---------------------------------------------------------------- Experiencias y ficha
+
+insert into public.lugar_experiencia (id_lugar, id_experiencia)
+select lugar.id, experiencia.id
+from (values
+  ('cafe-de-prueba', 'morelia-a-mordidas'),
+  ('cafe-de-prueba', 'photo-local'),
+  ('cafe-segundo', 'morelia-a-mordidas'),
+  ('comida-de-prueba', 'morelia-a-mordidas'),
+  ('mirador-de-prueba', 'morelia-imperdible'),
+  ('mirador-de-prueba', 'photo-local'),
+  ('mirador-de-prueba', '11-barrios'),
+  ('bar-de-prueba', 'leyendas')
+) as datos (lugar, experiencia)
+join public.lugar on lugar.slug = datos.lugar
+join public.experiencia on experiencia.slug = datos.experiencia;
+
+update public.lugar
+set pista = 'Busca la bicicleta dibujada junto a la puerta.',
+    accion_sello = 'Pide la bebida de la casa y escanea el código de la barra.',
+    id_siguiente_lugar = (select id from public.lugar where slug = 'mirador-de-prueba')
+where slug = 'cafe-de-prueba';
+
+-- ---------------------------------------------------------------- Preguntas para registrar visitas
+
+insert into public.pregunta_lugar (id_lugar, pregunta, opciones, respuesta)
+select id, '¿De qué color es la bici pintada en la pared?', array['Roja', 'Azul', 'Amarilla'], 'Azul'
+from public.lugar
+where slug in ('cafe-segundo', 'cafe-de-prueba');

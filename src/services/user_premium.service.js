@@ -37,6 +37,18 @@ export const validatePremiumStatus = async (user) => {
   return true;
 };
 
+// Veces que se le ha activado el Premium a un usuario
+export const getVecesPremium = async (idUsuario) => {
+  const { count, error } = await supabase
+    .from("historial_premium")
+    .select("id", { count: "exact", head: true })
+    .eq("id_usuario", idUsuario);
+
+  if (error) console.error(error);
+
+  return count || 0;
+};
+
 /**
  * Días restantes
  */
@@ -57,12 +69,4 @@ export const isPremiumActive = (es_premium, fecha_expiracion) => {
   }
 
   return parseDbDate(fecha_expiracion).getTime() > Date.now();
-};
-
-export const getVisitasValidas = (visitas, fecha_inicio) => {
-  if (!fecha_inicio) return [];
-
-  const inicio = new Date(fecha_inicio);
-
-  return visitas.filter((v) => new Date(v.fecha_visita) >= inicio);
 };

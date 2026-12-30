@@ -7,18 +7,26 @@ import Search from "../Search";
 import AdminTable from "../AdminTable";
 import { IoMdAddCircleOutline } from "react-icons/io";
 import { createUniqueSlug } from "../../utils/slug";
+import { toSavedQuestion, toVisitForm } from "../../utils/visitQuestion";
+import { useExperiencias } from "../../../shared/hooks/useExperiencias";
+import { updateLugarExperiencias } from "../../../services/experiencia.service";
 import {
   toggleConvenio,
   updatePlace,
   uploadPlaceImage,
   deletePlace,
   createPlace,
+  savePlaceQuestion,
 } from "../../../services/admin_places.service";
+
+// Distancia inicial, en metros, para validar una visita
+const RADIO_VISITA = 80;
 
 function AdminPlace({ lugares }) {
   const [selectedPlace, setSelectedPlace] = useState(null);
   const [openModal, setOpenModal] = useState(false);
   const [search, setSearch] = useState("");
+  const experiencias = useExperiencias();
 
   const [form, setForm] = useState({
     nombre: "",
@@ -30,6 +38,12 @@ function AdminPlace({ lugares }) {
     es_convenio: false,
     activo: true,
     visible_mapa: false,
+    pista: "",
+    accion_sello: "",
+    id_siguiente_lugar: "",
+    experiencias: [],
+    radio_visita: RADIO_VISITA,
+    visita: toVisitForm(null),
   });
 
   const handleEdit = (place) => {
@@ -44,13 +58,39 @@ function AdminPlace({ lugares }) {
       es_convenio: place.es_convenio || false,
       activo: place.activo,
       id_tipo: place.id_tipo,
-       visible_mapa: place.visible_mapa ?? false,
+      visible_mapa: place.visible_mapa ?? false,
+      pista: place.pista || "",
+      accion_sello: place.accion_sello || "",
+      id_siguiente_lugar: place.id_siguiente_lugar || "",
+      experiencias: experiencias
+        .filter(({ lugarIds }) => lugarIds.includes(place.id))
+        .map(({ id }) => id),
+      radio_visita: place.radio_visita ?? RADIO_VISITA,
+      visita: toVisitForm(place.pregunta_lugar),
     });
     setOpenModal(true);
   };
 
   const handleSavePlace = async (form) => {
-    let values = { ...form };
+    // Las experiencias y la pregunta se guardan aparte, en sus propias tablas
+    const { experiencias: experienciaIds, visita, ...values } = form;
+    let pregunta;
+
+    try {
+      pregunta = toSavedQuestion(visita);
+    } catch (error) {
+      alert(error.message);
+      return;
+    }
+
+    values.radio_visita = Number(form.radio_visita);
+
+    if (!(values.radio_visita >= 20 && values.radio_visita <= 1000)) {
+      alert("La distancia para validar debe estar entre 20 y 1000 metros.");
+      return;
+    }
+
+    values.id_siguiente_lugar = form.id_siguiente_lugar || null;
 
     // subir imagen
     if (form.imagen) {
@@ -73,13 +113,9 @@ function AdminPlace({ lugares }) {
       );
     }
 
-    let error;
-
-    if (selectedPlace) {
-      ({ error } = await updatePlace(selectedPlace.id, values));
-    } else {
-      ({ error } = await createPlace(values));
-    }
+    const { data: savedPlace, error } = selectedPlace
+      ? await updatePlace(selectedPlace.id, values)
+      : await createPlace(values);
 
     if (error) {
       console.error("Error al guardar lugar:", error);
@@ -89,6 +125,32 @@ function AdminPlace({ lugares }) {
           : "Error al guardar",
       );
       return;
+    }
+
+    const { error: experienciasError } = await updateLugarExperiencias(
+      savedPlace.id,
+      {
+        agregarIds: experienciaIds,
+        // Solo las que se mostraron: las inactivas conservan sus lugares
+        quitarIds: experiencias
+          .map(({ id }) => id)
+          .filter((id) => !experienciaIds.includes(id)),
+      },
+    );
+
+    if (experienciasError) {
+      console.error("Error al guardar experiencias:", experienciasError);
+      alert("El lugar se guardó, pero no sus experiencias. Edítalo de nuevo.");
+    }
+
+    const { error: preguntaError } = await savePlaceQuestion(
+      savedPlace.id,
+      pregunta,
+    );
+
+    if (preguntaError) {
+      console.error("Error al guardar la pregunta:", preguntaError);
+      alert("El lugar se guardó, pero no su pregunta. Edítalo de nuevo.");
     }
 
     setOpenModal(false);
@@ -245,7 +307,12 @@ function AdminPlace({ lugares }) {
                 es_convenio: false,
                 id_tipo: 1,
                 visible_mapa: false,
-                
+                pista: "",
+                accion_sello: "",
+                id_siguiente_lugar: "",
+                experiencias: [],
+                radio_visita: RADIO_VISITA,
+                visita: toVisitForm(null),
               });
 
               setOpenModal(true);
@@ -269,7 +336,13 @@ function AdminPlace({ lugares }) {
         onSave={handleSavePlace}
       >
         {" "}
-        <PlaceForm form={form} setForm={setForm} onSave={handleSavePlace} />
+        <PlaceForm
+          form={form}
+          setForm={setForm}
+          experiencias={experiencias}
+          lugares={lugares.filter(({ id }) => id !== selectedPlace?.id)}
+          onSave={handleSavePlace}
+        />
       </AdminFormModal>
     </>
   );

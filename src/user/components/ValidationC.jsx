@@ -1,20 +1,20 @@
 import React, { useRef, useState } from "react";
 import QRScanner from "./QRScanner";
 import { QrCode } from "lucide-react";
-import { validarToken } from "../../services/visita.service";
+import { registrarVisitaPromocion } from "../../services/visita.service";
 import { useNavigate } from "react-router-dom";
 
 
 function ValidationC({
   promocionId,
   nombreLugar,
-  userId,
   descuento,
   imagenLugar,
 }) {
   const [codigo, setCodigo] = useState("");
   const [mensaje, setMensaje] = useState("");
   const [tipoMensaje, setTipoMensaje] = useState(""); // success | error
+  const [revisando, setRevisando] = useState(false);
   const navigate = useNavigate();
   // Evita registrar dos veces mientras se valida o se muestra el resultado
   const validandoRef = useRef(false);
@@ -31,7 +31,7 @@ function ValidationC({
       setTimeout(() => {
         setMensaje("");
         validandoRef.current = false;
-      }, 2000);
+      }, 3500);
     }
   };
 
@@ -44,11 +44,13 @@ function ValidationC({
     const token = texto.trim();
     if (!token) return mostrarMensaje("Ingresa un token", "error");
 
-    const response = await validarToken({
+    setRevisando(true);
+    const response = await registrarVisitaPromocion({
       token,
-      id_usuario: userId,
-      id_promocion: promocionId,
+      idPromocion: promocionId,
     });
+    setRevisando(false);
+
     if (response.success) {
       mostrarMensaje("¡Visita registrada exitosamente!", "success");
     } else {
@@ -101,7 +103,8 @@ function ValidationC({
 
         {/* DESCRIPCIÓN */}
         <p className="text-white/90 text-sm text-center mt-5">
-          Muestra este escáner al personal del lugar
+          Muestra este escáner al personal del lugar. Usamos tu ubicación para
+          confirmar que estás ahí.
         </p>
         <p className="text-white/90 text-sm text-center mt-5">ò</p>
 
@@ -117,9 +120,10 @@ function ValidationC({
           <button
             className="mt-2 w-full bg-gray-400 text-white rounded-xl py-2 font-semibold shadow transition hover:bg-gray-600"
             onClick={() => validarCodigo(codigo)}
+            disabled={revisando}
             type="button"
           >
-            Validar token
+            {revisando ? "Revisando tu ubicación..." : "Validar token"}
           </button>
         </div>
         {/* Toast visual para mensajes */}

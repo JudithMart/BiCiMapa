@@ -137,6 +137,17 @@
   display: none;
 }
 
+/* MARCADOR DEL LUGAR ABIERTO */
+
+.lugar-seleccionado {
+  z-index: 2;
+}
+
+.lugar-seleccionado .marker-content {
+  transform: scale(1.5);
+  transform-origin: bottom center;
+}
+
 /* SCROLL SOLO CARD BICITAS */
 
 .custom-scroll::-webkit-scrollbar {

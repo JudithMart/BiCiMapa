@@ -51,7 +51,8 @@ function Progress({
                     Visita{" "}
                     <span className="font-semibold">
                       {" "}
-                      {total - completadas} lugares más
+                      {total - completadas}{" "}
+                      {total - completadas === 1 ? "lugar" : "lugares"} más
                     </span>{" "}
                     y obten una promo en
                     <span className="text-primary font-semibold "> BiCitas</span>

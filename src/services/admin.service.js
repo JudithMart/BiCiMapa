@@ -2,7 +2,7 @@
 import { supabase } from "../lib/supabase";
 import { parseDbDate } from "../lib/fechas";
 import { getAllRows } from "../lib/getAllRows";
-import { getRetoActivo } from "./reto.service";
+import { getRetoActivo, getVisitasDelReto } from "./reto.service";
 
 //DATOS PARA DASHBOARD ADMIN
 export const getDashboardStats = async () => {
@@ -58,7 +58,7 @@ export const getChallengeProgress = async () => {
 
  const { data: usuarios } = await supabase
     .from("usuario")
-    .select("id,nombre,telefono,fecha_inicio_membresia")
+    .select("id,nombre,telefono")
     .eq("es_premium", true)
     .eq("rol", "user");
 
@@ -97,20 +97,13 @@ export const getChallengeProgress = async () => {
   }
  
   const lugaresReto = lugares.map((l) => l.id_lugar);
+  const visitasReto = getVisitasDelReto(visitas, reto);
  
   const resultado = usuarios.map((usuario) => {
-    const fechaInicio = usuario.fecha_inicio_membresia
-      ? new Date(usuario.fecha_inicio_membresia)
-      : null;
- 
-    const visitasUsuario = visitas.filter((v) => {
-      if (v.id_usuario !== usuario.id) return false;
- 
-      if (!fechaInicio) return false;
- 
-      return new Date(v.fecha_visita) >= fechaInicio;
-    });
- 
+    const visitasUsuario = visitasReto.filter(
+      (v) => v.id_usuario === usuario.id,
+    );
+
     const lugaresVisitados = [
       ...new Set(
         visitasUsuario
@@ -136,9 +129,8 @@ export const getChallengeProgress = async () => {
 export const getVisitsByPlace = async () => {
   const { data: lugares } = await supabase
     .from("lugar")
-    .select("id,nombre")
-    .eq("activo", true)
-    .eq("es_convenio", true);
+    .select("id,nombre,es_convenio")
+    .eq("activo", true);
 
   const { data: visitas, error: visitasError } = await getAllRows(() =>
     supabase.from("visita").select("id_lugar").eq("verificado", true),
@@ -149,11 +141,13 @@ export const getVisitsByPlace = async () => {
     return { data: [], error: visitasError };
   }
 
-  const resultado = lugares.map((lugar) => ({
-    id: lugar.id,
-    nombre: lugar.nombre,
-    visitas: visitas.filter((v) => v.id_lugar === lugar.id).length,
-  }));
+  // Los lugares sin convenio aparecen cuando ya tienen visitas
+  const resultado = lugares
+    .map((lugar) => ({
+      ...lugar,
+      visitas: visitas.filter((v) => v.id_lugar === lugar.id).length,
+    }))
+    .filter((lugar) => lugar.es_convenio || lugar.visitas > 0);
 
   resultado.sort((a, b) => b.visitas - a.visitas);
 
@@ -165,9 +159,10 @@ export const getVisitsByPlace = async () => {
 export const getPlacesVisitedByUser = async (userId) => {
   const { data: visitas, error: visitasError } = await supabase
     .from("visita")
-    .select("id_lugar,fecha_visita")
+    .select("id_lugar,fecha_visita,metodo,distancia_metros")
     .eq("id_usuario", userId)
-    .eq("verificado", true);
+    .eq("verificado", true)
+    .order("fecha_visita", { ascending: false });
  
   if (visitasError) {
     console.error("Error obteniendo visitas:", visitasError);
@@ -207,10 +202,10 @@ export const getPlacesVisitedByUser = async (userId) => {
       ...lugar,
       visitas_totales: visitasLugar.length,
       visitas_mes: visitasMes.length,
-      ultima_visita: visitasLugar.reduce((latest, current) => {
-        const currentDate = parseDbDate(current.fecha_visita);
-        return !latest || currentDate > latest ? currentDate : latest;
-      }, null),
+      // Vienen ordenadas: la primera es la más reciente
+      ultima_visita: parseDbDate(visitasLugar[0].fecha_visita),
+      ultimo_metodo: visitasLugar[0].metodo,
+      ultima_distancia: visitasLugar[0].distancia_metros,
     };
   });
  

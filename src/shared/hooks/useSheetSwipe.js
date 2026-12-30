@@ -1,10 +1,11 @@
-// src/shared/hooks/useSwipeDown.js
+// src/shared/hooks/useSheetSwipe.js
 import { useEffect, useRef } from "react";
 
-const DISTANCIA_PARA_CERRAR = 90;
-const VELOCIDAD_PARA_CERRAR = 0.5; // píxeles por milisegundo
+const DISTANCIA_PARA_BAJAR = 90;
+const DISTANCIA_PARA_SUBIR = 40;
+const VELOCIDAD_RAPIDA = 0.5; // píxeles por milisegundo
 const DISTANCIA_MINIMA = 6;
-// Un deslizamiento rápido también cierra, si no fue solo un roce
+// Un deslizamiento rápido también cuenta, si no fue solo un roce
 const DISTANCIA_MINIMA_RAPIDA = 30;
 const DURACION_MS = 200;
 
@@ -17,22 +18,25 @@ const isContentScrolled = (target, sheet) => {
   return false;
 };
 
-// Permite deslizar una tarjeta hacia abajo para cerrarla.
+// Permite deslizar una tarjeta: hacia abajo se cierra y hacia arriba se
+// despliega. Desplegada, primero vuelve a su tamaño y después se cierra.
+// onToggleExpanded: solo en las tarjetas que se despliegan
 // Devuelve la referencia que se coloca en la tarjeta
-export const useSwipeDown = (onClose) => {
+export const useSheetSwipe = ({ onClose, isExpanded, onToggleExpanded }) => {
   const sheetRef = useRef(null);
-  const onCloseRef = useRef(onClose);
+  const optionsRef = useRef({ onClose, isExpanded, onToggleExpanded });
 
   useEffect(() => {
-    onCloseRef.current = onClose;
-  }, [onClose]);
+    optionsRef.current = { onClose, isExpanded, onToggleExpanded };
+  }, [onClose, isExpanded, onToggleExpanded]);
 
   useEffect(() => {
     const sheet = sheetRef.current;
 
     if (!sheet) return;
 
-    // Gesto en curso: { x, y, time, distancia, arrastrando }
+    // Gesto en curso: { x, y, time, distancia, direccion }
+    // direccion es null hasta saber si la tarjeta sube o baja
     let gesto = null;
     let ignorarClic = false;
     let closeTimer = null;
@@ -54,7 +58,7 @@ export const useSwipeDown = (onClose) => {
         y: clientY,
         time: Date.now(),
         distancia: 0,
-        arrastrando: false,
+        direccion: null,
       };
     };
 
@@ -65,21 +69,34 @@ export const useSwipeDown = (onClose) => {
       const deltaX = clientX - gesto.x;
       const deltaY = clientY - gesto.y;
 
-      if (!gesto.arrastrando) {
+      if (!gesto.direccion) {
         if (Math.hypot(deltaX, deltaY) < DISTANCIA_MINIMA) return false;
 
-        // Hacia arriba o hacia los lados no es para cerrar
-        if (deltaY <= Math.abs(deltaX)) {
+        const { isExpanded, onToggleExpanded } = optionsRef.current;
+        const puedeSubir = onToggleExpanded && !isExpanded;
+
+        // Hacia los lados, o hacia arriba si ya no puede subir, no es un gesto
+        // de la tarjeta: se deja que el texto se desplace
+        if (
+          Math.abs(deltaY) <= Math.abs(deltaX) ||
+          (deltaY < 0 && !puedeSubir)
+        ) {
           gesto = null;
           return false;
         }
 
-        gesto.arrastrando = true;
+        gesto.direccion = deltaY < 0 ? "arriba" : "abajo";
         ignorarClic = true;
       }
 
-      gesto.distancia = Math.max(0, deltaY);
-      moveSheet(`translateY(${gesto.distancia}px)`, false);
+      if (gesto.direccion === "arriba") {
+        gesto.distancia = Math.max(0, -deltaY);
+        // Sube solo un poco mientras se arrastra; al soltar se despliega
+        moveSheet(`translateY(-${Math.min(30, gesto.distancia * 0.3)}px)`, false);
+      } else {
+        gesto.distancia = Math.max(0, deltaY);
+        moveSheet(`translateY(${gesto.distancia}px)`, false);
+      }
 
       return true;
     };
@@ -87,28 +104,33 @@ export const useSwipeDown = (onClose) => {
     const endSwipe = () => {
       if (!gesto) return;
 
-      const { arrastrando, distancia, time } = gesto;
+      const { direccion, distancia, time } = gesto;
       gesto = null;
 
-      if (!arrastrando) return;
+      if (!direccion) return;
 
       const velocidad = distancia / Math.max(1, Date.now() - time);
-      const cerrar =
-        distancia > DISTANCIA_PARA_CERRAR ||
-        (distancia > DISTANCIA_MINIMA_RAPIDA &&
-          velocidad > VELOCIDAD_PARA_CERRAR);
+      const distanciaNecesaria =
+        direccion === "arriba" ? DISTANCIA_PARA_SUBIR : DISTANCIA_PARA_BAJAR;
+      const completo =
+        distancia > distanciaNecesaria ||
+        (distancia > DISTANCIA_MINIMA_RAPIDA && velocidad > VELOCIDAD_RAPIDA);
 
-      if (!cerrar) {
-        moveSheet("", true);
+      if (completo && direccion === "abajo" && !optionsRef.current.isExpanded) {
+        moveSheet("translateY(100vh)", true);
+        closeTimer = setTimeout(
+          () => optionsRef.current.onClose?.(),
+          DURACION_MS,
+        );
         return;
       }
 
-      moveSheet("translateY(100vh)", true);
-      closeTimer = setTimeout(() => onCloseRef.current?.(), DURACION_MS);
+      moveSheet("", true);
+      if (completo) optionsRef.current.onToggleExpanded?.();
     };
 
     const cancelSwipe = () => {
-      if (gesto?.arrastrando) moveSheet("", true);
+      if (gesto?.direccion) moveSheet("", true);
       gesto = null;
     };
 

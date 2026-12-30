@@ -5,9 +5,12 @@ import { createRoot } from "react-dom/client";
 import PlaceMarker from "../PlaceMarker";
 import ClusterMarker from "../ClusterMarker";
 import { placeTypes } from "../../../../config/placeTypes";
+import { getSheetOffset } from "../utils/sheetOffset";
 
 const TIPO_SIN_TIPO = 8;
 const COLOR_SIN_TIPO = "#B57A86";
+// Agranda el marcador del lugar abierto, ver App.css
+const CLASE_SELECCIONADO = "lugar-seleccionado";
 const RADIO_GRUPO_PIXELES = 45;
 // A partir del siguiente nivel de zoom todos los lugares se ven por separado
 const ZOOM_MAXIMO_GRUPOS = 16;
@@ -69,15 +72,26 @@ const addPlacesSource = (map, sourceId) => {
   });
 };
 
-// Acerca el mapa hasta que el grupo se separa
-const zoomToCluster = (map, sourceId, clusterId, coordinates) => {
-  map
-    .getSource(sourceId)
-    .getClusterExpansionZoom(clusterId, (error, zoom) => {
-      if (error) return;
+// Acerca el mapa hasta que el grupo se separa y avisa qué lugares tiene
+const openCluster = (map, sourceId, { properties, geometry }, onOpen) => {
+  const { cluster_id, point_count } = properties;
+  const source = map.getSource(sourceId);
 
-      map.easeTo({ center: coordinates, zoom });
+  source.getClusterExpansionZoom(cluster_id, (error, zoom) => {
+    if (error) return;
+
+    map.easeTo({
+      center: geometry.coordinates,
+      zoom,
+      offset: getSheetOffset(),
     });
+  });
+
+  source.getClusterLeaves(cluster_id, point_count, 0, (error, features) => {
+    if (error) return;
+
+    onOpen(features.map((feature) => feature.properties.placeId));
+  });
 };
 
 // Dibuja un componente de React como marcador del mapa
@@ -101,14 +115,20 @@ const removeMarker = ({ marker, root }) => {
 
 // Muestra los lugares en el mapa y agrupa los del mismo tipo que están juntos.
 // fixedPlaceId: lugar que siempre se ve por separado (el destino de una ruta)
+// selectedPlaceId: lugar abierto, que se ve más grande
 export const usePlaceMarkers = ({
   mapRef,
   mapReady,
   places,
   fixedPlaceId,
+  selectedPlaceId,
   getIcon,
   onSelectPlace,
+  onSelectCluster,
 }) => {
+  // Marcadores que se ven ahora, guardados por clave
+  const visibleMarkersRef = useRef(new Map());
+  const selectedPlaceIdRef = useRef(null);
   const getIconRef = useRef(getIcon);
 
   useEffect(() => {
@@ -122,25 +142,38 @@ export const usePlaceMarkers = ({
 
     const placesById = new Map(places.map((place) => [place.id, place]));
     const fixedPlace = placesById.get(fixedPlaceId);
-    // Marcadores que se ven ahora, guardados por clave
     const visibleMarkers = new Map();
+    visibleMarkersRef.current = visibleMarkers;
 
     const showPlace = (place) => {
-      visibleMarkers.set(
-        place.id,
-        createMarker(
-          map,
-          [place.longitud, place.latitud],
-          <PlaceMarker
-            place={place}
-            icon={getIconRef.current(place.id_tipo)}
-            onClick={() => onSelectPlace(place)}
-          />,
-        ),
+      const item = createMarker(
+        map,
+        [place.longitud, place.latitud],
+        <PlaceMarker
+          place={place}
+          icon={getIconRef.current(place.id_tipo)}
+          onClick={() => {
+            map.easeTo({
+              center: [place.longitud, place.latitud],
+              offset: getSheetOffset(),
+            });
+            onSelectPlace(place);
+          }}
+        />,
       );
+
+      item.marker
+        .getElement()
+        .classList.toggle(
+          CLASE_SELECCIONADO,
+          place.id === selectedPlaceIdRef.current,
+        );
+      visibleMarkers.set(place.id, item);
     };
 
-    const showCluster = (key, sourceId, { properties, geometry }) => {
+    const showCluster = (key, sourceId, feature) => {
+      const { properties, geometry } = feature;
+
       visibleMarkers.set(
         key,
         createMarker(
@@ -151,11 +184,8 @@ export const usePlaceMarkers = ({
             nombre={properties.nombreConvenio || properties.nombre}
             color={properties.color}
             onClick={() =>
-              zoomToCluster(
-                map,
-                sourceId,
-                properties.cluster_id,
-                geometry.coordinates,
+              openCluster(map, sourceId, feature, (placeIds) =>
+                onSelectCluster(placeIds.map((id) => placesById.get(id))),
               )
             }
           />,
@@ -211,5 +241,23 @@ export const usePlaceMarkers = ({
       map.off("render", updateMarkers);
       visibleMarkers.forEach(removeMarker);
     };
-  }, [mapRef, mapReady, places, fixedPlaceId, onSelectPlace]);
+  }, [
+    mapRef,
+    mapReady,
+    places,
+    fixedPlaceId,
+    onSelectPlace,
+    onSelectCluster,
+  ]);
+
+  // Resalta el lugar abierto
+  useEffect(() => {
+    selectedPlaceIdRef.current = selectedPlaceId;
+
+    visibleMarkersRef.current.forEach(({ marker }, key) => {
+      marker
+        .getElement()
+        .classList.toggle(CLASE_SELECCIONADO, key === selectedPlaceId);
+    });
+  }, [selectedPlaceId]);
 };

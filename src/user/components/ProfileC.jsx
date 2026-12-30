@@ -1,26 +1,26 @@
-import React from "react";
+import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { LuBike } from "react-icons/lu";
-import BoxPlace from "./BoxPlace";
-import { getDaysLeft } from "../../services/user_premium.service";
-import { MdOutlineDirections } from "react-icons/md";
-import ButtonPink from "../../shared/components/ButtonPink";
 import { IoLogOutOutline } from "react-icons/io5";
 import { useAuth } from "../../context/AuthContext";
 import { logoutUser } from "../../services/auth.service";
-import Progress from "./Progress";
+import PremiumStatus from "./profile/PremiumStatus";
+import ProfileChallenges from "./profile/ProfileChallenges";
+import ProfileTabs from "./profile/ProfileTabs";
+import VisitedPlaces from "./profile/VisitedPlaces";
 
+// Perfil del usuario: estado de su Premium, sus retos y lugares visitados
 function ProfileC({
   nombre,
-  descripcion_reto,
-  lugares_visitados,
-  lugares_reto,
-  visitas_requeridas,
-  fecha_expiracion,
   es_premium,
+  fecha_expiracion,
+  isLoading,
+  hasError,
+  retos,
+  lugares,
 }) {
   const navigate = useNavigate();
   const { setUserAuth, setUserData } = useAuth();
+  const [activeTab, setActiveTab] = useState("retos");
   // Handler para cerrar sesión
   const handleLogout = async () => {
     await logoutUser();
@@ -28,31 +28,6 @@ function ProfileC({
     setUserData(null);
     navigate("/");
   };
-  // Unificar lugares del reto y marcar si han sido visitados
-  const lugaresCombinados = (lugares_reto || []).map((lugar) => {
-    const id = lugar.id_lugar || lugar.lugar?.id || lugar.id;
-    const nombre = lugar.lugar?.nombre || lugar.nombre;
-    const imagen_url = lugar.lugar?.imagen_url || lugar.imagen_url;
-    const visitadoObj = (lugares_visitados || []).find(
-      (v) => v.id_lugar === id,
-    );
-    return {
-      id,
-      nombre_lugar: nombre,
-      imagen_lugar: imagen_url,
-      visitado: !!visitadoObj,
-      fecha_visita: visitadoObj?.fecha_visita || null,
-    };
-  });
-
-  // El reto se cumple con las visitas requeridas, igual que en el panel admin
-  const total = visitas_requeridas || lugaresCombinados.length || 1;
-  const completadas = Math.min(
-    lugaresCombinados.filter((l) => l.visitado).length,
-    total,
-  );
-
-  const porcentaje = Math.min((completadas / total) * 100, 100);
   // Procesar el nombre para mostrarlo en partes y el último apellido en color
   const nombreParts = (nombre || "").trim().split(/\s+/);
   let nombre1 = "",
@@ -99,116 +74,49 @@ function ProfileC({
           </p>
         </div>
       </div>
-      <div className="mt-5 relative flex flex-col justify-center px-3 py-5 w-full flex-1 min-h-0 overflow-y-auto pb-24">
-        {!es_premium && (
-          <div
-            className="
-      absolute inset-0 z-30 mt-16
-      flex items-center justify-center
-      px-6
-    "
-          >
-            {/* Fondo blur */}
-            <div
-              className="
-        absolute inset-0
-        bg-white/35
-      "
-            />
-
-            {/* Card premium */}
-            <div
-              className="
-        relative z-40
-        bg-white/35
-        backdrop-blur-md
-        border border-white/40
-        shadow-2xl
-        rounded-3xl
-        px-6
-        py-7
-        max-w-[320px]
-        text-center
-      "
-            >
-              <div className="flex justify-center">
-                <img
-                  src="/Logos/logoB2.png"
-                  alt="BiCitas Historicas"
-                  className="w-14 h-14 md:w-20 md:h-20 object-cover flex-shrink-0 rounded-lg"
-                />
-              </div>
-
-              <p className="text-texto text-xl font-bold mt-5">
-                Vive la experiencia BiCitas
-              </p>
-
-              <p className="text-texto text-sm mt-3 leading-relaxed">
-                Completa rutas históricas, desbloquea promociones y explora
-                Morelia de una forma diferente.
-              </p>
-
-              <ButtonPink
-                texto={
-                  <span className="flex justify-center  gap-2">
-                    <MdOutlineDirections className="w-5 h-5" />
-                    Ir a BiCitas
-                  </span>
-                }
-                px="px-7"
-                mt="mt-2"
-                onClick={() => navigate("/mapa?goto=allende")}
-              />
-            </div>
-          </div>
-        )}
-
-        {/* Progreso del usuario */}
-        <div className="flex flex-col px-5 py-4 bg-[#FEF7F7]  rounded-md shadow-lg">
-          <Progress
-            completadas={completadas}
-            total={total}
-            porcentaje={porcentaje}
-            texto="visitados"
-            mostrarTitulo={true}
-            colorTexto="primary"
-            tamanoTexto="base"
+      <div className="px-3 pt-4 pb-28 w-full flex-1 min-h-0 overflow-y-auto scrollbar-hide">
+        <div className="w-full max-w-xl mx-auto">
+          <PremiumStatus
+            esPremium={es_premium}
+            fechaExpiracion={fecha_expiracion}
+            onGoToBicitas={() => navigate("/mapa?goto=allende")}
           />
-        </div>
-        {es_premium && fecha_expiracion && (
-          <div>
-            <p className="text-sm text-center text-gray-500 mt-2">
-              Tienes{" "}
-              <span className="text-primary font-bold">
-                {getDaysLeft(fecha_expiracion)} días
-              </span>{" "}
-              restantes para completar el reto.
+
+          {isLoading && (
+            <p className="mt-6 text-center text-sm text-gray-500">
+              Cargando tu avance...
             </p>
-            {descripcion_reto && (
+          )}
 
-              <p className="text-base font-semibold italic text-center text-[#6F4E37] mt-2  bg-white">
-                {descripcion_reto}
-              </p>
-            )}
-          </div>
-        )}
-        {/* Lugares */}
-        <div className="flex flex-col gap-y-2 mt-2">
-          {/* <p className="text-texto font-thin text-lg ">Lugares</p> */}
+          {hasError && (
+            <p role="alert" className="mt-6 text-center text-sm text-red-500">
+              No pudimos cargar tu avance. Intenta más tarde.
+            </p>
+          )}
 
-          {lugaresCombinados.length > 0 ? (
-            lugaresCombinados.map((lugar, idx) => (
-              <BoxPlace
-                key={lugar.id || idx}
-                nombre_lugar={lugar.nombre_lugar}
-                imagen_lugar={lugar.imagen_lugar}
-                visitado={lugar.visitado}
-                fecha_visita={lugar.fecha_visita}
-                fecha_expiracion={fecha_expiracion}
+          {retos && lugares && (
+            <>
+              <ProfileTabs
+                tabs={[
+                  { id: "retos", label: "Mis retos" },
+                  { id: "lugares", label: `Lugares visitados (${lugares.length})` },
+                ]}
+                activeTab={activeTab}
+                onChange={setActiveTab}
               />
-            ))
-          ) : (
-            <p className="text-gray-400">No hay lugares.</p>
+
+              {activeTab === "retos" ? (
+                <ProfileChallenges
+                  retos={retos}
+                  onOpenChallenge={() => navigate("/mapa?reto=1")}
+                />
+              ) : (
+                <VisitedPlaces
+                  lugares={lugares}
+                  onExplore={() => navigate("/mapa")}
+                />
+              )}
+            </>
           )}
         </div>
       </div>

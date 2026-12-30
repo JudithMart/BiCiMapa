@@ -19,11 +19,23 @@ import {
 import { getNovedadActiva } from "../../../services/new_features.service";
 
 import PlaceListItem from "./PlaceListItem";
+import FilterBar from "./FilterBar";
 import NearbyPlaces from "./NearbyPlaces";
+import PlacesSheet from "./PlacesSheet";
 import Card from "./../Card";
+import ChallengeSheet from "./ChallengeSheet";
+import VisitSheet from "./VisitSheet";
 import CardBicitas from "./../CardBicitas";
 
 import { estimateRouteInfo } from "./utils/estimateRouteInfo";
+import { buildMapFilters } from "./utils/mapFilters";
+import { getNextPlace } from "./utils/getNextPlace";
+import { getSheetOffset } from "./utils/sheetOffset";
+import { sortByDistance } from "./utils/sortByDistance";
+import { useExperiencias } from "../../../shared/hooks/useExperiencias";
+import { useMonthlyChallenge } from "../../hooks/useMonthlyChallenge";
+import { useNearbyVisit } from "../../hooks/useNearbyVisit";
+import { usePlaceQuestion } from "../../hooks/usePlaceQuestion";
 import { useRouteTracking } from "./hooks/useRouteTracking";
 import { useMapInitialization } from "./hooks/useMapInitialization";
 import { useUserLocation } from "./hooks/useUserLocation.jsx";
@@ -33,6 +45,13 @@ import { useBicitasMarker } from "./hooks/useBicitasMarker.jsx";
 import { MdOutlineDirections } from "react-icons/md";
 import LoadingScreen from "../LoadingScreen.jsx";
 import ModalFeatures from "../ModalFeatures.jsx";
+import ReactivatePremium from "../ReactivatePremium";
+import {
+  isNovedadSeen,
+  isReactivationSeen,
+  markNovedadSeen,
+  markReactivationSeen,
+} from "../../utils/seenNotices";
 
 import { useMemo } from "react";
 import centroMorelia from "../../../assets/geojson/centroMorelia";
@@ -45,7 +64,7 @@ const allende = {
   lat: 19.701918925746046,
 };
 
-function MapView() {
+function MapView({ onLoginClick }) {
   const location = useLocation();
   const { userData } = useAuth();
   const mapRef = useRef(null);
@@ -57,34 +76,24 @@ function MapView() {
   const [arrivedPlace, setArrivedPlace] = useState(null);
 
   const [search, setSearch] = useState("");
-  const [selectedType, setSelectedType] = useState(null);
+  const [selectedFilterId, setSelectedFilterId] = useState(null);
 
   const bikeIconRef = useRef(null);
 
-  const tipos = [
-    {
-      id: null,
-      label: "Todos",
-      icon: placeTypes[7].icon,
-      color: "#B57A86",
-    },
+  const experiencias = useExperiencias();
 
-    ...Object.entries(placeTypes)
-      .filter(([id]) => Number(id) !== 8)
-      .map(([id, data]) => {
-        const ejemplo = places.find((p) => p.id_tipo === Number(id));
-
-        return {
-          id: Number(id),
-          label: data.label,
-          icon: data.icon,
-
-          color: ejemplo?.tipo?.color_hex || "#B57A86",
-        };
-      }),
-  ];
+  const filters = useMemo(
+    () => buildMapFilters(places, experiencias),
+    [places, experiencias],
+  );
 
   const visiblePlaces = useMemo(() => {
+    const selectedFilter = [
+      ...filters.principales,
+      ...filters.experiencias,
+      ...filters.servicios,
+    ].find(({ id }) => id === selectedFilterId);
+
     return places.filter((place) => {
       if (!place) return false;
 
@@ -92,11 +101,11 @@ function MapView() {
         .toLowerCase()
         .includes(search.toLowerCase());
 
-      const typeOk = selectedType === null || place.id_tipo === selectedType;
+      const filterOk = !selectedFilter || selectedFilter.matches(place);
 
-      return searchOk && typeOk;
+      return searchOk && filterOk;
     });
-  }, [places, search, selectedType]);
+  }, [places, search, filters, selectedFilterId]);
 
   const userLocationRef = useRef(null);
 
@@ -104,6 +113,52 @@ function MapView() {
   // Con un lugar abierto, el mapa deja de centrarse en el usuario
   const placeOpenRef = useRef(false);
   const [showNearby, setShowNearby] = useState(false);
+  // Lugares del grupo que se tocó en el mapa
+  const [clusterPlaces, setClusterPlaces] = useState(null);
+  const {
+    reto: retoDelMes,
+    visitas,
+    joinChallenge,
+    refreshChallenge,
+  } = useMonthlyChallenge(userData);
+  // Con el Premium terminado solo queda el mapa: sin reto, visitas ni rutas
+  const premiumVencido = !!userData?.premium_vencido;
+  const reto = premiumVencido ? null : retoDelMes;
+  const placeQuestion = usePlaceQuestion(
+    premiumVencido ? null : selectedPlace?.id,
+  );
+  const { nearbyPlace, closeNearby } = useNearbyVisit({
+    userLocation,
+    places,
+    visitas,
+  });
+  // Solo hay un aviso a la vez, y el de llegada va primero
+  const noticePlace = arrivedPlace ?? nearbyPlace;
+  const noticeQuestion = usePlaceQuestion(
+    premiumVencido ? null : noticePlace?.id,
+  );
+  const [reactivationClosed, setReactivationClosed] =
+    useState(isReactivationSeen);
+  const showReactivation = premiumVencido && !reactivationClosed;
+
+  const closeReactivation = () => {
+    markReactivationSeen();
+    setReactivationClosed(true);
+    // La novedad espera a la próxima visita: no salen dos avisos seguidos
+    setShowNovedad(false);
+  };
+
+  const openReactivation = () => {
+    setSelectedPlace(null);
+    setShowBicitasCard(false);
+    setReactivationClosed(false);
+  };
+  // Lugar y pregunta de la visita que se está registrando
+  const [visitToRegister, setVisitToRegister] = useState(null);
+  // El perfil abre el reto con /mapa?reto=1
+  const [showChallenge, setShowChallenge] = useState(() =>
+    new URLSearchParams(window.location.search).has("reto"),
+  );
   // Lugar al que se dirige el usuario, para que no se esconda en un grupo
   const [destinoId, setDestinoId] = useState(null);
 
@@ -137,6 +192,20 @@ function MapView() {
     bicitasProgressRef.current = bicitasProgress;
   }, [bicitasProgress]);
 
+  // Llegada al lugar elegido con "Llévame"
+  const handlePlaceArrival = useCallback((place) => {
+    setDestinoId(null);
+    setArrivedPlace(place);
+  }, [setArrivedPlace, setDestinoId]);
+
+  const noticePlaceId = noticePlace?.id;
+
+  // Al cerrarlo, tampoco se repite como aviso de lugar cercano
+  const closeArrival = useCallback(() => {
+    if (noticePlaceId) closeNearby(noticePlaceId);
+    setArrivedPlace(null);
+  }, [noticePlaceId, closeNearby, setArrivedPlace]);
+
   // Dibujo y avance de las rutas en el mapa
   const {
     remainingInfo,
@@ -145,7 +214,12 @@ function MapView() {
     hideRoute,
     resetRoute,
     trackUserPosition,
-  } = useRouteTracking({ mapRef, userLocationRef, bicitasProgressRef });
+  } = useRouteTracking({
+    mapRef,
+    userLocationRef,
+    bicitasProgressRef,
+    onPlaceArrival: handlePlaceArrival,
+  });
 
   useEffect(() => {
     const fetchRutas = async () => {
@@ -167,7 +241,7 @@ function MapView() {
   // Recupera la ruta activa al entrar o cuando cambia la sesión
   useEffect(() => {
     const fetchData = async () => {
-      if (!userData?.id) {
+      if (!userData?.id || premiumVencido) {
         setActiveRuta(null);
         setBicitasProgress(null);
         resetRoute();
@@ -201,7 +275,7 @@ function MapView() {
     };
 
     fetchData();
-  }, [userData?.id, resetRoute]);
+  }, [userData?.id, premiumVencido, resetRoute]);
 
   const rutasMostrar = activeRuta ? [activeRuta.ruta] : rutas;
 
@@ -243,14 +317,29 @@ function MapView() {
   // Abre la tarjeta de un lugar y acerca el mapa a él
   const handleOpenPlace = (place) => {
     setShowNearby(false);
+    setClusterPlaces(null);
+    setShowChallenge(false);
     setSelectedPlace(place);
 
     mapRef.current?.flyTo({
       center: [place.longitud, place.latitud],
       zoom: 17,
+      offset: getSheetOffset(),
     });
   };
-  //------------
+
+  // Abre la pregunta de un lugar para registrar la visita
+  const handleRegisterVisit = (place, question) => {
+    if (!userData?.id) {
+      onLoginClick();
+      return;
+    }
+
+    closeNearby(place.id);
+    setVisitToRegister({ place, question });
+    setSelectedPlace(null);
+    setArrivedPlace(null);
+  };
 
   const handleDrawRoute = async (place) => {
     if (!userLocationRef.current || !mapRef.current) {
@@ -259,17 +348,17 @@ function MapView() {
     }
 
     setSelectedPlace(null);
+    setArrivedPlace(null);
+    setDestinoId(place.id ?? null);
     // cerrar modal de novedades si está abierto
     setShowNovedad(false);
 
     const dibujada = await drawPlaceRoute(place);
 
     if (!dibujada) {
+      setDestinoId(null);
       alert("No se pudo calcular la ruta, intenta de nuevo.");
-      return;
     }
-
-    setDestinoId(place.id ?? null);
   };
   //------------
   const handleGoToAllende = async () => {
@@ -285,6 +374,11 @@ function MapView() {
   //------------
 
   const handleDrawBicitasRoute = async (ruta) => {
+    if (premiumVencido) {
+      openReactivation();
+      return;
+    }
+
     setShowBicitasCard(false);
     setLlegaste(false);
 
@@ -370,6 +464,12 @@ function MapView() {
   );
 
   //------------
+
+  // Lugar que se sugiere al final de la tarjeta
+  const nextPlace = useMemo(
+    () => getNextPlace(selectedPlace, places, experiencias),
+    [selectedPlace, places, experiencias],
+  );
 
   useMapInitialization({
     mapRef,
@@ -478,7 +578,9 @@ function MapView() {
     places: visiblePlaces,
     fixedPlaceId: destinoId ?? bicitasProgress?.lugarActual?.id,
     getIcon,
+    selectedPlaceId: selectedPlace?.id ?? null,
     onSelectPlace: setSelectedPlace,
+    onSelectCluster: setClusterPlaces,
   });
 
   //------------
@@ -519,6 +621,7 @@ function MapView() {
           center: [place.longitud, place.latitud],
           zoom: 17,
           speed: 1.2,
+          offset: getSheetOffset(),
         });
       }
     }, 0);
@@ -538,17 +641,39 @@ function MapView() {
       if (data) {
         setNovedades(data);
 
-        // Si se abrió el enlace de un lugar, la novedad no debe taparlo
-        const abreLugar = new URLSearchParams(window.location.search).has(
-          "place",
-        );
+        // Si se abrió un lugar o el reto, la novedad no debe taparlo
+        const params = new URLSearchParams(window.location.search);
+        const abrioOtraCosa = params.has("place") || params.has("reto");
 
-        setShowNovedad(!abreLugar);
+        if (!abrioOtraCosa && !isNovedadSeen(data.id)) setShowNovedad(true);
       }
     };
 
     fetchNovedad();
   }, []);
+
+  const novedadVisible =
+    showNovedad && !!novedades && !showReactivation && !selectedPlace;
+
+  // El aviso de lugar cercano espera a que no haya nada más en pantalla
+  const nearbyVisible =
+    !arrivedPlace &&
+    !!noticeQuestion &&
+    !destinoId &&
+    !bicitasProgress &&
+    !selectedPlace &&
+    !clusterPlaces &&
+    !visitToRegister &&
+    !novedadVisible &&
+    !showNearby &&
+    !showChallenge &&
+    !showBicitasCard &&
+    !search;
+
+  // Desde que aparece ya no se repite al recargar
+  useEffect(() => {
+    if (novedadVisible) markNovedadSeen(novedades.id);
+  }, [novedadVisible, novedades?.id]);
 
   //------------
   //MAPA BUSCAR LUGARES
@@ -560,13 +685,13 @@ function MapView() {
       <div className="fixed top-10 left-4 right-4 z-50 flex justify-center">
         <div className="w-full max-w-xl">
           <div className=" flex items-center bg-white/95 backdrop-blur-md rounded-full px-5 py-3 shadow-xl">
-            <Search className="w-5 h-5 text-gray-400 ml-2" />
+            <Search className="shrink-0 w-5 h-5 text-gray-400 min-[360px]:ml-2" />
 
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Explora Morelia..."
-              className=" ml-3 flex-1 outline-none bg-transparent"
+              className="ml-3 flex-1 min-w-0 outline-none bg-transparent"
             />
             <button
               onClick={() =>
@@ -577,7 +702,7 @@ function MapView() {
                   tipo: { color_hex: "#B57A86" },
                 })
               }
-              className="ml-3 inline-flex items-center gap-2 rounded-full bg-[#B57A86] px-4 py-2 text-white font-semibold shadow-md shadow-[#B57A86]/25 transition-transform hover:-translate-y-0.5"
+              className="ml-3 shrink-0 inline-flex items-center gap-2 rounded-full bg-[#B57A86] px-4 py-2 text-white font-semibold shadow-md shadow-[#B57A86]/25 transition-transform hover:-translate-y-0.5"
             >
               <MdOutlineDirections className="h-3 w-3" />
               <p className="text-xs md:text-sm font-normal">BiCitas</p>
@@ -606,38 +731,17 @@ function MapView() {
           </div>
         </div>
       )}
-      {/* TIPOS DE LUGARES */}
-      <div className=" fixed top-28  z-40 overflow-x-auto scrollbar-hide left-4 right-4 md:items-center flex md:justify-center">
-        <div className="flex gap-2 w-max  ">
-          {tipos.map((tipo) => {
-            const Icon = tipo.icon;
-
-            return (
-              <button
-                key={tipo.id}
-                onClick={() => {
-                  setSelectedType(selectedType === tipo.id ? null : tipo.id);
-                  hideRoute();
-                  setDestinoId(null);
-                }}
-                className="flex items-center gap-2 px-5 py-2 rounded-full "
-                style={{
-                  backgroundColor:
-                    selectedType === tipo.id
-                      ? tipo.color
-                      : "rgba(255,255,255,.95)",
-                  color: selectedType === tipo.id ? "#fff" : "#555",
-                  border: `1px solid ${tipo.color}30`,
-                }}
-              >
-                <Icon />
-
-                <span className="text-xs font-medium">{tipo.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      {/* FILTROS */}
+      <FilterBar
+        filters={filters}
+        selectedId={selectedFilterId}
+        es_premium={userData?.es_premium}
+        onSelect={(id) => {
+          setSelectedFilterId(id);
+          hideRoute();
+          setDestinoId(null);
+        }}
+      />
 
       {/* BOTÓN CERCA DE TI */}
       <button
@@ -660,6 +764,48 @@ function MapView() {
         />
       )}
 
+      {/* LUGARES DE UN GRUPO */}
+      {clusterPlaces && (
+        <PlacesSheet
+          title={`${clusterPlaces.length} lugares`}
+          subtitle={placeTypes[clusterPlaces[0].id_tipo]?.label}
+          items={sortByDistance(clusterPlaces, userLocation)}
+          onSelectPlace={handleOpenPlace}
+          onClose={() => setClusterPlaces(null)}
+        />
+      )}
+
+      {/* RETO DEL MES */}
+      {showChallenge && reto && (
+        <ChallengeSheet
+          reto={reto}
+          places={places.filter(({ id }) => reto.lugarIds.includes(id))}
+          isLoggedIn={!!userData?.id}
+          es_premium={userData?.es_premium}
+          onJoin={joinChallenge}
+          onLoginClick={onLoginClick}
+          onSelectPlace={handleOpenPlace}
+          onClose={() => setShowChallenge(false)}
+        />
+      )}
+
+      {/* REGISTRAR VISITA */}
+      {visitToRegister && (
+        <VisitSheet
+          place={visitToRegister.place}
+          question={visitToRegister.question}
+          reto={
+            reto?.lugarIds.includes(visitToRegister.place.id) ? reto : null
+          }
+          onRegistered={refreshChallenge}
+          onOpenChallenge={() => {
+            setVisitToRegister(null);
+            setShowChallenge(true);
+          }}
+          onClose={() => setVisitToRegister(null)}
+        />
+      )}
+
       {/* MAPA */}
 
       <div ref={mapContainerRef} className="w-full h-[100dvh]" />
@@ -669,7 +815,7 @@ function MapView() {
       )} */}
 
       {/*Modal Features */}
-      {showNovedad && novedades && (
+      {novedadVisible && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center px-4"
           onClick={() => setShowNovedad(false)}
@@ -682,6 +828,35 @@ function MapView() {
               novedades={novedades}
               onRouteClickDirection={handleGoToAllende}
             />
+          </div>
+        </div>
+      )}
+
+      {/* PREMIUM TERMINADO */}
+      {showReactivation && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/20"
+          onClick={closeReactivation}
+        >
+          <div
+            className="w-full flex justify-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <ReactivatePremium
+              vecesPremium={userData.veces_premium}
+              onGoToBicitas={() => {
+                closeReactivation();
+                handleGoToAllende();
+              }}
+            >
+              <button
+                type="button"
+                onClick={closeReactivation}
+                className="min-h-11 mt-2 text-sm text-gray-500"
+              >
+                Ver solo el mapa
+              </button>
+            </ReactivatePremium>
           </div>
         </div>
       )}
@@ -703,6 +878,7 @@ function MapView() {
               onClick={(e) => e.stopPropagation()}
             >
               <Card
+                key={selectedPlace.id}
                 image={
                   selectedPlace.imagen_url || "/Tipos/sinTipo/lugarMorelia.jpg"
                 }
@@ -711,11 +887,24 @@ function MapView() {
                 tipo={selectedPlace.tipo || {}}
                 es_convenio={selectedPlace.es_convenio}
                 direction={selectedPlace.direccion}
-                promotion={
-                  selectedPlace.promocion?.length
-                    ? selectedPlace.promocion[0].descripcion
-                    : null
+                descripcion={selectedPlace.descripcion}
+                pista={selectedPlace.pista}
+                experiencias={experiencias.filter(({ lugarIds }) =>
+                  lugarIds.includes(selectedPlace.id),
+                )}
+                nextPlace={nextPlace}
+                onOpenPlace={handleOpenPlace}
+                promociones={selectedPlace.promocion || []}
+                reto={reto?.lugarIds.includes(selectedPlace.id) ? reto : null}
+                onOpenChallenge={() => {
+                  setSelectedPlace(null);
+                  setShowChallenge(true);
+                }}
+                onRegisterVisit={
+                  placeQuestion &&
+                  (() => handleRegisterVisit(selectedPlace, placeQuestion))
                 }
+                onPremiumExpired={premiumVencido ? openReactivation : undefined}
                 onClose={() => setSelectedPlace(null)}
                 onRouteClick={() => handleDrawRoute(selectedPlace)}
                 minutes={routeInfo.minutes}
@@ -742,9 +931,14 @@ function MapView() {
 
       {/* TOAST DE LLEGADA */}
       <ArrivalToast
-        arrivedPlace={arrivedPlace}
+        arrivedPlace={arrivedPlace ?? (nearbyVisible ? nearbyPlace : null)}
+        isNearby={nearbyVisible}
         nextPlaceName={bicitasProgress?.lugarActual?.nombre}
-        onDone={() => setArrivedPlace(null)}
+        onRegisterVisit={
+          noticeQuestion &&
+          (() => handleRegisterVisit(noticePlace, noticeQuestion))
+        }
+        onDone={closeArrival}
       />
       {/* CARD BiCitas */}
       {showBicitasCard && (

@@ -1,36 +1,9 @@
-import { useState } from "react";
-import { getPlacesVisitedByUser } from "../../../services/admin.service";
+import { useUserVisits } from "../../hooks/useUserVisits";
 import UserVisit from "./UserVisit";
 
 function ChallengeUsersList({ challengeUsers }) {
-  const [selectedUser, setSelectedUser] = useState(null);
-  const [visits, setVisits] = useState([]);
-  const [loadingVisits, setLoadingVisits] = useState(false);
-  const [visitsError, setVisitsError] = useState(null);
+  const { openVisits, closeVisits, ...userVisits } = useUserVisits();
 
-  const handleSelectUser = async (usuario) => {
-    setSelectedUser(usuario);
-    setLoadingVisits(true);
-    setVisitsError(null);
-
-    const { data, error } = await getPlacesVisitedByUser(usuario.id);
-
-    if (error) {
-      console.error(error);
-      setVisitsError("No se pudieron cargar las visitas de este usuario.");
-      setVisits([]);
-    } else {
-      setVisits(data || []);
-    }
-
-    setLoadingVisits(false);
-  };
-
-  const handleCloseModal = () => {
-    setSelectedUser(null);
-    setVisits([]);
-    setVisitsError(null);
-  };
   return (
     <div className="w-full xl:w-[320px] rounded-[30px] bg-white/85 border border-primary shadow-md h-[500px] flex flex-col xl:h-[545px]">
       <h2 className="px-6 pt-6 pb-4 font-bold text-texto text-xl mb-5">
@@ -49,7 +22,7 @@ function ChallengeUsersList({ challengeUsers }) {
               : 0;
           return (
             <button
-              onClick={() => handleSelectUser(user.usuario)}
+              onClick={() => openVisits(user.usuario)}
               key={user.usuario.id}
               className=" text-start border rounded-2xl p-4 w-full "
             >
@@ -92,13 +65,7 @@ function ChallengeUsersList({ challengeUsers }) {
           );
         })}
       </div>
-      <UserVisit
-        user={selectedUser}
-        visits={visits}
-        loading={loadingVisits}
-        error={visitsError}
-        onClose={handleCloseModal}
-      />
+      <UserVisit {...userVisits} onClose={closeVisits} />
     </div>
   );
 }

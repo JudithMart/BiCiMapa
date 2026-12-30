@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabase";
+import { isPremiumActive } from "./user_premium.service";
 
 // CRUD USUARIOS
 export const getAllUsers = async () => {
@@ -14,12 +15,22 @@ export const getAllUsers = async () => {
       es_premium,
       fecha_expiracion,
       activo,
-      created_at
+      created_at,
+      visita(count),
+      historial_premium(count)
     `,
     )
+    .eq("visita.verificado", true)
     .order("created_at", { ascending: false });
 
-  return { data, error };
+  // Un Premium vencido sigue marcado hasta que la persona abre la app
+  const usuarios = data?.map((usuario) => ({
+    ...usuario,
+    es_premium: isPremiumActive(usuario.es_premium, usuario.fecha_expiracion),
+    veces_premium: usuario.historial_premium?.[0]?.count ?? 0,
+  }));
+
+  return { data: usuarios, error };
 };
 
 export const updateUser = async (id, values) => {

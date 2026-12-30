@@ -1,6 +1,7 @@
 // user/components/map/hooks/useRouteTracking.js
 import { useCallback, useRef, useState } from "react";
 import { getRouteLegs, MAX_PARADAS } from "../utils/directions";
+import { distanceInMeters } from "../utils/geo";
 import {
   BICITAS_COLOR,
   clearBicitasMarker,
@@ -24,12 +25,17 @@ const SIN_INFO = { minutes: null, km: null };
 
 const getPlaceCoords = (lugar) => [lugar.longitud, lugar.latitud];
 
+const isAtPlace = (coords, lugar) =>
+  distanceInMeters(coords, getPlaceCoords(lugar)) < DISTANCIA_LLEGADA_METROS;
+
 // Dibuja las rutas y sigue el avance del usuario sobre ellas.
 // Solo consulta a Mapbox al iniciar una ruta o cuando el usuario se desvía.
+// onPlaceArrival: se llama al llegar al lugar elegido con "Llévame"
 export const useRouteTracking = ({
   mapRef,
   userLocationRef,
   bicitasProgressRef,
+  onPlaceArrival,
 }) => {
   const [remainingInfo, setRemainingInfo] = useState(SIN_INFO);
 
@@ -72,9 +78,24 @@ export const useRouteTracking = ({
     setRemainingInfo(SIN_INFO);
   }, [hideRoute]);
 
+  // Al llegar a un lugar se quita su trazo y se deja de seguir
+  const finishPlaceRoute = useCallback(
+    (lugar) => {
+      hideRoute();
+      onPlaceArrival(lugar);
+    },
+    [hideRoute, onPlaceArrival],
+  );
+
   // Dibuja la ruta hacia un solo lugar
   const drawPlaceRoute = useCallback(
     async (lugar, { ajustarMapa = true } = {}) => {
+      // Si ya está ahí no hace falta consultar la ruta
+      if (isAtPlace(userLocationRef.current, lugar)) {
+        finishPlaceRoute(lugar);
+        return true;
+      }
+
       const drawId = ++drawIdRef.current;
 
       const tramos = await getRouteLegs(userLocationRef.current, [
@@ -97,7 +118,7 @@ export const useRouteTracking = ({
 
       return true;
     },
-    [mapRef, userLocationRef, showRoute],
+    [mapRef, userLocationRef, showRoute, finishPlaceRoute],
   );
 
   // Pide en una sola consulta los tramos hacia todas las paradas que faltan
@@ -207,7 +228,13 @@ export const useRouteTracking = ({
 
       if (!visibleRoute || accuracy > PRECISION_MAXIMA_METROS) return;
 
-      const { route, esBicitas } = visibleRoute;
+      const { route, esBicitas, lugar } = visibleRoute;
+
+      if (!esBicitas && isAtPlace(coords, lugar)) {
+        finishPlaceRoute(lugar);
+        return;
+      }
+
       const resultado = updateRouteProgress(route, coords);
 
       if (resultado === "desvio") {
@@ -224,12 +251,12 @@ export const useRouteTracking = ({
         return;
       }
 
-      // Al llegar a un lugar se deja de seguir, para no recalcular después
+      // El trazo termina en la calle, que puede quedar lejos de la entrada
       if (route.total - route.recorrido < DISTANCIA_LLEGADA_METROS) {
-        visibleRouteRef.current = null;
+        finishPlaceRoute(lugar);
       }
     },
-    [mapRef, recalculateRoute],
+    [mapRef, recalculateRoute, finishPlaceRoute],
   );
 
   return {

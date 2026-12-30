@@ -7,8 +7,12 @@ import { useAuth } from "../../context/AuthContext";
 
 export default function Navbar({ onPerfilClick }) {
   const { userAuth, isAdmin } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+
   // Ocultar Navbar para administradores
   if (isAdmin) return null;
+
   const isLoggedIn = !!userAuth;
   const tabs = [
     { name: "Explorar", icon: Home, route: "/" },
@@ -16,8 +20,6 @@ export default function Navbar({ onPerfilClick }) {
     { name: "Promociones", icon: Ticket, route: "/promociones" },
     { name: "Perfil", icon: User, route: isLoggedIn ? "/perfil" : "/login" },
   ];
-  const navigate = useNavigate();
-  const location = useLocation();
   const active = tabs.findIndex((tab) => {
     if (tab.name === "Promociones") {
       return location.pathname.startsWith("/promociones") || location.pathname.startsWith("/validacion");
@@ -31,8 +33,8 @@ export default function Navbar({ onPerfilClick }) {
       : location.pathname === "/";
   });
   return (
-    <div className="fixed bottom-4 left-0 right-0 flex justify-center z-50 ">
-      <div className="relative bg-[#AC687D] rounded-2xl px-4  py-3 flex gap-8 shadow-lg min-w-[320px]">
+    <div className="fixed bottom-4 left-0 right-0 px-4 min-[430px]:px-0 flex justify-center z-50">
+      <div className="relative bg-[#AC687D] rounded-2xl py-3 grid grid-cols-4 shadow-lg w-full max-w-[400px]">
         {/* Floating active circle animada */}
         <div
           className="absolute -top-5 transition-all duration-300"
@@ -59,7 +61,7 @@ export default function Navbar({ onPerfilClick }) {
           return (
             <button
               key={index}
-              className={`flex flex-col items-center text-xs tracking-widest 
+              className={`flex flex-col items-center min-w-0 text-xs tracking-normal min-[360px]:tracking-wider min-[400px]:tracking-widest 
                 focus:outline-none transition-colors duration-300 ${isActive ? "text-white" : "text-white"}`}
               onClick={() => {
                 if (isPerfil && !isLoggedIn && onPerfilClick) {
@@ -71,7 +73,6 @@ export default function Navbar({ onPerfilClick }) {
                 }
               }}
               type="button"
-              style={{ minWidth: 60 }}
             >
               <Icon className={`w-5 h-5 mb-1 transition-colors duration-300 ${isActive ? "text-[#AC687D]" : "text-white"}`} />
               {tab.name}

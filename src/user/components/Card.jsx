@@ -1,23 +1,37 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 
-import { MdOutlineDiscount, MdOutlineDirections } from "react-icons/md";
+import { MdDirectionsBike } from "react-icons/md";
+import { LuFlag, LuMapPinCheck, LuSearch } from "react-icons/lu";
 import { TbLock } from "react-icons/tb";
-import { Heart, Ticket } from "lucide-react";
-import ButtonPink from "../../shared/components/ButtonPink";
+import { ChevronDown, ChevronRight, Ticket } from "lucide-react";
 import SwipeSheet from "../../shared/components/SwipeSheet";
-import ButtonSoft from "../../shared/components/ButtonSoft";
+import ActionTile from "./ActionTile";
+import ChallengeInfo from "./ChallengeInfo";
+import ExperienceTag from "./ExperienceTag";
+import PlaceListItem from "./map/PlaceListItem";
+import PromotionBox from "./PromotionBox";
 import { cardBackground } from "../../config/cardStyles";
 import { useNavigate } from "react-router-dom";
 import { FaHeart } from "react-icons/fa6";
 import { addFavorito, removeFavorito } from "../../services/lugar.service";
 import { CiShare2 } from "react-icons/ci";
 
+// Tarjeta de un lugar. Al deslizarla hacia arriba muestra la descripción,
+// la pista, las experiencias, el reto del mes y el siguiente lugar
 function Card({
   image,
   title,
   slogan,
   tipo,
-  promotion,
+  descripcion,
+  pista,
+  experiencias = [],
+  nextPlace,
+  onOpenPlace,
+  promociones = [],
+  reto,
+  onOpenChallenge,
+  onRegisterVisit,
   onRouteClick,
   minutes,
   km,
@@ -28,12 +42,15 @@ function Card({
   slug,
   es_convenio,
   onClose,
+  onPremiumExpired,
 }) {
   const [showLoginMsg, setShowLoginMsg] = useState(false);
   const navigate = useNavigate();
+  const contentRef = useRef(null);
   // Estado local para saber si es favorito
   const [isFavorite, setIsFavorite] = useState(favorite);
   const [loadingFav, setLoadingFav] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(false);
 
   // Consultar si el lugar es favorito al montar
   useEffect(() => {
@@ -43,6 +60,12 @@ function Card({
   // Función para agregar/quitar favorito
 
   const handleFavorite = async () => {
+    // Con el Premium terminado, guardar lugares también se bloquea
+    if (onPremiumExpired) {
+      onPremiumExpired();
+      return;
+    }
+
     if (!id_usuario) {
       setShowLoginMsg(true);
       setTimeout(() => setShowLoginMsg(false), 2000);
@@ -99,25 +122,47 @@ function Card({
   if (esBaño) imagenMostrar = "/Tipos/2/tipo2_baño.jpg";
   if (esCiclopuerto) imagenMostrar = "/Tipos/4/tipo4_ciclopuerto.jpg";
 
+  const otrasPromociones = promociones.slice(1);
+  const tieneDetalles = !!(
+    descripcion ||
+    pista ||
+    reto ||
+    nextPlace ||
+    experiencias.length ||
+    otrasPromociones.length
+  );
+  const mostrarPromociones = es_convenio && !esBaño && !esCiclopuerto;
+  const puedeVerPromociones = es_premium && id_usuario;
+
+  // Despliega la tarjeta o la regresa a su tamaño, desde el inicio del texto
+  const toggleExpanded = () => {
+    contentRef.current?.scrollTo({ top: 0 });
+    setIsExpanded(!isExpanded);
+  };
+
   return (
     <SwipeSheet
       onClose={onClose}
-      className="relative w-96 md:w-[650px] lg:w-[650px] max-h-[70dvh] overflow-hidden shadow-lg bg-cover bg-center"
+      isExpanded={isExpanded}
+      onToggleExpanded={tieneDetalles ? toggleExpanded : undefined}
+      className={`relative w-96 md:w-[650px] lg:w-[650px] ${
+        isExpanded ? "max-h-[calc(100dvh-10rem)]" : "max-h-[70dvh]"
+      } overflow-hidden shadow-lg bg-cover bg-center`}
       style={cardBackground}
     >
-      <div className="overflow-y-auto overscroll-contain scrollbar-hide">
+      <div ref={contentRef} className="overflow-y-auto overscroll-contain scrollbar-hide">
         {/* FOTO */}
         <div className="relative shrink-0">
           <img
             src={imagenMostrar}
             alt={title}
-            className="w-full h-44 md:h-64 object-cover"
+            className="w-full h-[clamp(7rem,21dvh,11rem)] md:h-64 object-cover"
           />
 
           {/* Icono de compartir */}
           <button
             onClick={handleShare}
-            className="absolute top-3 left-3 flex items-center justify-center w-10 h-10 rounded-full bg-white/90 shadow-md text-xl text-primary hover:text-primary/50"
+            className="absolute top-3 left-3 flex items-center justify-center w-10 h-10 rounded-full bg-white/90 shadow-md text-xl text-texto hover:text-texto/50"
             aria-label="Compartir lugar"
             title="Compartir lugar"
           >
@@ -146,82 +191,179 @@ function Card({
           )}
         </div>
 
-        <div className="flex flex-col px-5 pt-4">
+        <div className={`flex flex-col px-5 pt-4 ${tieneDetalles ? "pb-2" : "pb-5"}`}>
           {/* TÍTULO */}
           <p className="text-texto font-semibold text-xl">{title}</p>
 
           {/* SLOGAN (highlight emocional) */}
           {slogan && (
-            <p className="text-[#B57A86]  text-base mt-1 leading-snug line-clamp-2">
+            <p className="text-texto/80 text-base mt-1 leading-snug line-clamp-2">
               {slogan}
             </p>
           )}
 
-          {/* TIPO Y TIEMPO */}
+          {/* TIPO Y DISTANCIA */}
           <p className="text-gray-500 text-xs mt-2 tracking-wide">
             {tipo?.nombre?.toUpperCase()}
-            {minutes && ` · Aprox. ${minutes} min | ${km} km`}
+            {km && ` · A ${km} km`}
           </p>
 
-          {/* PUEDEN SER VARIAS PROMOCIONES  */}
+          {/* RETO DEL MES */}
+          {reto && (
+            <button
+              type="button"
+              onClick={onOpenChallenge}
+              className="self-start flex items-center gap-1.5 max-w-full mt-2 px-3 py-1.5 rounded-full bg-[#F3D9A7]/50 text-texto text-xs font-medium"
+            >
+              <LuFlag className="shrink-0" />
+              <span className="truncate">Parte del reto: {reto.nombre}</span>
+              <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+            </button>
+          )}
 
-          {promotion && (
-            <div className="relative z-10 flex gap-4 mt-5 px-4 py-1 rounded-xl bg-secundary border-2 border-[#F6B4B7]">
-              {/* Overlay solo sobre la promoción */}
-              {!es_premium && (
-                <div className="absolute inset-0 flex items-center justify-center z-20">
-                  <span className="flex gap-2 text-gray-100 text-xs bg-opacity-70 py-1.5 rounded-xl bg-black px-6 font-bold mb-1">
-                    <TbLock className="text-2xl" />
-                   ¡ Pedalea hasta BiCitas y descubre esta sorpresa!
-                  </span>
-                </div>
-              )}
-              <div className=" flex mt-1 items-center justify-center rounded-full bg-primary/20  h-8 w-8">
-                <span className="text-primary text-lg">
-                  <MdOutlineDiscount />
-                </span>
-              </div>
-              <div className="flex flex-col ">
-                <p className="text-texto font-normal text-base">{promotion}</p>
-              </div>
+          {/* ACCIONES */}
+          <div className="flex gap-3 mt-4">
+            <ActionTile
+              principal
+              icon={<MdDirectionsBike />}
+              detail={minutes && `${minutes} min`}
+              label="Llévame"
+              ariaLabel={
+                minutes ? `Llévame en bici, ${minutes} minutos` : "Llévame en bici"
+              }
+              onClick={() => onRouteClick()}
+            />
+
+            {/* Solo mostrar promociones si NO es baño ni ciclopuerto y es convenio */}
+            {mostrarPromociones && (
+              <ActionTile
+                icon={puedeVerPromociones ? <Ticket /> : <TbLock />}
+                label="Promociones"
+                disabled={!puedeVerPromociones}
+                onClick={() => navigate(`/promociones/${slug}`)}
+              />
+            )}
+          </div>
+
+          {/* REGISTRAR VISITA: solo si el lugar tiene una pregunta */}
+          {onRegisterVisit && (
+            <button
+              type="button"
+              onClick={onRegisterVisit}
+              className="flex items-center justify-center gap-2 w-full min-h-11 mt-3 px-4 py-2 rounded-xl bg-[#F3D9A7] text-texto text-sm font-medium transition-colors duration-300 hover:bg-[#F3D9A7]/70"
+            >
+              <LuMapPinCheck className="text-lg shrink-0" />
+              Ya llegué, registrar mi visita
+            </button>
+          )}
+
+          {promociones.length > 0 && (
+            <div className="mt-5">
+              <PromotionBox
+                descripcion={promociones[0].descripcion}
+                es_premium={es_premium}
+              />
             </div>
           )}
+
+          {/* INFORMACIÓN COMPLETA */}
+          <div
+            className="grid transition-[grid-template-rows] duration-300 ease-out"
+            style={{ gridTemplateRows: isExpanded ? "1fr" : "0fr" }}
+            inert={!isExpanded}
+          >
+            <div className="min-h-0 overflow-hidden">
+              {otrasPromociones.map((promocion) => (
+                <div key={promocion.id} className="mt-2">
+                  <PromotionBox
+                    descripcion={promocion.descripcion}
+                    es_premium={es_premium}
+                  />
+                </div>
+              ))}
+
+              {descripcion && (
+                <section className="mt-5">
+                  <h3 className="text-texto font-semibold text-base">
+                    Sobre este lugar
+                  </h3>
+                  <p className="mt-1 text-gray-600 text-base leading-snug whitespace-pre-line">
+                    {descripcion}
+                  </p>
+                </section>
+              )}
+
+              {pista && (
+                <section className="mt-5">
+                  <h3 className="text-texto font-semibold text-base">
+                    Descubre este detalle
+                  </h3>
+                  <p className="mt-1 flex gap-2 text-gray-600 text-base leading-snug">
+                    <LuSearch className="shrink-0 mt-1 text-primary" />
+                    {pista}
+                  </p>
+                </section>
+              )}
+
+              {experiencias.length > 0 && (
+                <section className="mt-5">
+                  <h3 className="text-texto font-semibold text-base">
+                    Experiencias
+                  </h3>
+                  <div className="flex flex-wrap gap-2 mt-2">
+                    {experiencias.map((experiencia) => (
+                      <ExperienceTag
+                        key={experiencia.id}
+                        experiencia={experiencia}
+                      />
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {reto && (
+                <ChallengeInfo
+                  reto={reto}
+                  idLugar={id_lugar}
+                  isLoggedIn={!!id_usuario}
+                  onOpen={onOpenChallenge}
+                />
+              )}
+
+              {nextPlace && (
+                <section className="mt-5">
+                  <h3 className="text-texto font-semibold text-base">
+                    Sigue descubriendo
+                  </h3>
+                  <div className="mt-2 rounded-xl bg-white/80 border border-texto/20 overflow-hidden">
+                    <PlaceListItem
+                      place={nextPlace}
+                      onClick={() => onOpenPlace(nextPlace)}
+                    />
+                  </div>
+                </section>
+              )}
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* BOTONES: siempre visibles aunque la descripción sea larga */}
-      <div className="shrink-0 px-5 py-5 gap-2 flex justify-center [&_button]:mt-0">
-        <ButtonPink
-          texto={
-            <span className="flex items-center gap-1 whitespace-nowrap">
-              <MdOutlineDirections className="w-5 h-5" />
-              Cómo llegar
-            </span>
-          }
-          px="px-3"
-          onClick={() => onRouteClick()}
-        />
-        {/* Solo mostrar promociones si NO es baño ni ciclopuerto y es convenio */}
-        {!(esBaño || esCiclopuerto || !es_convenio) && (
-          <ButtonSoft
-            texto={
-              <span className="flex items-center gap-1 whitespace-nowrap">
-                {es_premium ? (
-                  <Ticket className="w-4 h-4" />
-                ) : (
-                  <TbLock className="w-4 h-4" />
-                )}
-                Promociones
-              </span>
-            }
-            px="px-3"
-            disabled={!es_premium || !id_usuario}
-            onClick={() => {
-              if (es_premium && id_usuario) navigate(`/promociones/${slug}`);
-            }}
+      {/* CONOCER MÁS: siempre visible, aunque el texto se desplace */}
+      {tieneDetalles && (
+        <button
+          type="button"
+          onClick={toggleExpanded}
+          aria-expanded={isExpanded}
+          className="shrink-0 self-center flex items-center justify-center gap-1 min-h-11 px-4 mb-1 text-sm font-medium text-texto"
+        >
+          {isExpanded ? "Mostrar menos" : "Conocer más"}
+          <ChevronDown
+            className={`w-4 h-4 transition-transform duration-300 ${
+              isExpanded ? "rotate-180" : ""
+            }`}
           />
-        )}
-      </div>
+        </button>
+      )}
     </SwipeSheet>
   );
 }

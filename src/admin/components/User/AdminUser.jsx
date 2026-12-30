@@ -9,11 +9,15 @@ import {
 import AdminFormModal from "../AdminFormModal";
 import UserForm from "../Form/UserForm";
 import Search from "../Search";
+import UserVisit from "../Dashboard/UserVisit";
+import PremiumCandidates from "./PremiumCandidates";
+import { useUserVisits } from "../../hooks/useUserVisits";
 
 function AdminUser({ usuarios }) {
   const [selectedUser, setSelectedUser] = useState(null);
   const [openModal, setOpenModal] = useState(false);
   const [search, setSearch] = useState("");
+  const { openVisits, closeVisits, ...userVisits } = useUserVisits();
 
   const [form, setForm] = useState({
     nombre: "",
@@ -115,23 +119,44 @@ function AdminUser({ usuarios }) {
       ),
     },
     {
+      header: "Visitas",
+      accessor: "visita",
+      render: (user) => (
+        <button
+          onClick={() => openVisits(user)}
+          className="font-semibold text-primary underline underline-offset-2"
+          aria-label={`Ver visitas de ${user.nombre}`}
+        >
+          {user.visita?.[0]?.count ?? 0}
+        </button>
+      ),
+    },
+    {
       header: "Premium",
       accessor: "es_premium",
       render: (user) => (
-        <button
-          onClick={() => handlePremium(user)}
-          className={`
-        relative w-12 h-6 rounded-full transition
-        ${user.es_premium ? "bg-green-500" : "bg-gray-300"}
-      `}
-        >
-          <span
+        <div>
+          <button
+            onClick={() => handlePremium(user)}
             className={`
-          absolute top-1 w-4 h-4 bg-white rounded-full transition
-          ${user.es_premium ? "right-1" : "left-1"}
+          relative w-12 h-6 rounded-full transition
+          ${user.es_premium ? "bg-green-500" : "bg-gray-300"}
         `}
-          />
-        </button>
+          >
+            <span
+              className={`
+            absolute top-1 w-4 h-4 bg-white rounded-full transition
+            ${user.es_premium ? "right-1" : "left-1"}
+          `}
+            />
+          </button>
+          {user.veces_premium > 0 && (
+            <p className="mt-1 text-xs text-gray-500">
+              {user.es_premium ? "" : "Vencido · "}
+              {user.veces_premium} {user.veces_premium === 1 ? "vez" : "veces"}
+            </p>
+          )}
+        </div>
       ),
     },
     {
@@ -166,6 +191,11 @@ function AdminUser({ usuarios }) {
           placeholder="Buscar usuario..."
         />
       </div>
+      <PremiumCandidates
+        usuarios={usuarios}
+        onActivate={handlePremium}
+        onOpenVisits={openVisits}
+      />
       <div className="pt-10">
         <AdminTable
           columns={columns}
@@ -184,6 +214,7 @@ function AdminUser({ usuarios }) {
         {" "}
         <UserForm form={form} setForm={setForm} onSave={handleSaveUser} />
       </AdminFormModal>
+      <UserVisit {...userVisits} onClose={closeVisits} />
     </>
   );
 }

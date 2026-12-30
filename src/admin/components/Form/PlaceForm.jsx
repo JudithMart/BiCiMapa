@@ -4,8 +4,10 @@ import ButtonPink from "../../../shared/components/ButtonPink";
 import { placeTypes } from "../../../config/placeTypes";
 import LocationSearch from "../Place/LocationSearch";
 import AdminLocationMap from "../Place/AdminLocationMap";
+import PlaceDiscoveryFields from "../Place/PlaceDiscoveryFields";
+import PlaceVisitFields from "../Place/PlaceVisitFields";
 
-function PlaceForm({ form, setForm, onSave }) {
+function PlaceForm({ form, setForm, experiencias, lugares, onSave }) {
   return (
     <div className="w-full flex flex-col justify-start pl-6 px-5">
       {" "}
@@ -59,9 +61,9 @@ function PlaceForm({ form, setForm, onSave }) {
         <p className=" text-texto font-semibold text-base md:text-lg lg:text-xl ">
           Descripción
         </p>
-        <input
-          type="text"
-          placeholder="Ingresa una breve descripción del lugar"
+        <textarea
+          rows={4}
+          placeholder="Historia breve: qué es, qué pasó aquí y por qué vale la pena"
           value={form.descripcion}
           onChange={(e) => {
             setForm({
@@ -79,7 +81,7 @@ function PlaceForm({ form, setForm, onSave }) {
         </p>
         <input
           type="text"
-          placeholder="Ingrese el slogan del lugar"
+          placeholder="Frase breve que despierte curiosidad"
           value={form.slogan}
           onChange={(e) => {
             setForm({
@@ -91,6 +93,13 @@ function PlaceForm({ form, setForm, onSave }) {
         />
       </div>
 
+      <PlaceDiscoveryFields
+        form={form}
+        setForm={setForm}
+        experiencias={experiencias}
+        lugares={lugares}
+      />
+      <PlaceVisitFields form={form} setForm={setForm} />
       {/* LOCACIÓN */}
       <LocationSearch form={form} setForm={setForm} />
       <AdminLocationMap form={form} setForm={setForm} />

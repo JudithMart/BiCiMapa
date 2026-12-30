@@ -5,7 +5,7 @@ import { supabase } from "../lib/supabase";
 export const getAllPlaces = async () => {
   const { data, error } = await supabase
     .from("lugar")
-    .select("*, tipo(*), promocion(*)")
+    .select("*, tipo(*), promocion(*), pregunta_lugar(*)")
     .order("created_at", { ascending: false });
 
   return { data, error };
@@ -19,6 +19,20 @@ export const updatePlace = async (id, values) => {
     .select()
     .single();
   return { data, error };
+};
+
+// Guarda la pregunta de un lugar, o la borra si pregunta es null
+export const savePlaceQuestion = async (idLugar, pregunta) => {
+  if (!pregunta) {
+    return await supabase
+      .from("pregunta_lugar")
+      .delete()
+      .eq("id_lugar", idLugar);
+  }
+
+  return await supabase
+    .from("pregunta_lugar")
+    .upsert({ id_lugar: idLugar, ...pregunta });
 };
 
 export const deletePlace = async (id) => {

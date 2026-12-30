@@ -5,7 +5,10 @@ import {
   getUsuario,
   logoutUser,
 } from "../services/auth.service";
-import { validatePremiumStatus } from "../services/user_premium.service";
+import {
+  getVecesPremium,
+  validatePremiumStatus,
+} from "../services/user_premium.service";
 import { supabase } from "../lib/supabase";
 
 const AuthContext = createContext();
@@ -42,12 +45,21 @@ export const AuthProvider = ({ children }) => {
       setUserAuth(user);
 
       // VALIDAR PREMIUM
-      const premiumActivo = await validatePremiumStatus(data);
+      const [premiumActivo, vecesPremium] = await Promise.all([
+        validatePremiumStatus(data),
+        getVecesPremium(user.id),
+      ]);
 
       // ACTUALIZAR userData
       setUserData({
         ...data,
         es_premium: premiumActivo,
+        veces_premium: vecesPremium,
+        // Ya fue Premium y se le terminó: debe reactivarlo en BiCitas
+        premium_vencido:
+          !premiumActivo &&
+          data?.rol !== "admin" &&
+          (vecesPremium > 0 || !!data?.fecha_expiracion),
       });
     } catch (error) {
       console.error(error);
