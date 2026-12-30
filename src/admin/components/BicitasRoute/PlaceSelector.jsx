@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { LuChevronDown, LuSearch } from "react-icons/lu";
+import { matchesSearch } from "../../../lib/texto";
 
 function PlaceSelector({
   lugares = [],
@@ -16,9 +17,7 @@ function PlaceSelector({
     return lugares.filter((lugar) => {
       if (selectedIds.has(lugar.id)) return false;
 
-      return lugar.nombre
-        .toLowerCase()
-        .includes(search.toLowerCase());
+      return matchesSearch(lugar.nombre, search);
     });
   }, [lugares, selectedLugares, search]);
 

@@ -15,6 +15,7 @@ import { useNavigate } from "react-router-dom";
 import { FaHeart } from "react-icons/fa6";
 import { addFavorito, removeFavorito } from "../../services/lugar.service";
 import { CiShare2 } from "react-icons/ci";
+import { showMessage } from "../../lib/dialogs";
 
 // Tarjeta de un lugar. Al deslizarla hacia arriba muestra la descripción,
 // la pista, las experiencias, el reto del mes y el siguiente lugar
@@ -108,7 +109,7 @@ function Card({
     });
   } else {
     navigator.clipboard.writeText(url);
-    alert("Enlace copiado");
+    await showMessage("Enlace copiado");
   }
 };
 

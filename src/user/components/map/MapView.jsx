@@ -2,6 +2,7 @@ import { useCallback, useRef, useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { LocateFixed, Search } from "lucide-react";
+import { LuListChecks } from "react-icons/lu";
 import { MdDirectionsBike } from "react-icons/md";
 import { GiDutchBike } from "react-icons/gi";
 import { useAuth } from "../../../context/AuthContext";
@@ -26,6 +27,8 @@ import Card from "./../Card";
 import ChallengeSheet from "./ChallengeSheet";
 import VisitSheet from "./VisitSheet";
 import CardBicitas from "./../CardBicitas";
+import ActivePlanSheet from "../plan/ActivePlanSheet";
+import PlansSheet from "../plan/PlansSheet";
 
 import { estimateRouteInfo } from "./utils/estimateRouteInfo";
 import { buildMapFilters } from "./utils/mapFilters";
@@ -34,6 +37,8 @@ import { getSheetOffset } from "./utils/sheetOffset";
 import { sortByDistance } from "./utils/sortByDistance";
 import { useExperiencias } from "../../../shared/hooks/useExperiencias";
 import { useMonthlyChallenge } from "../../hooks/useMonthlyChallenge";
+import { useActivePlan } from "../../hooks/useActivePlan";
+import { usePlanner } from "../../hooks/usePlanner";
 import { useNearbyVisit } from "../../hooks/useNearbyVisit";
 import { usePlaceQuestion } from "../../hooks/usePlaceQuestion";
 import { useRouteTracking } from "./hooks/useRouteTracking";
@@ -56,13 +61,11 @@ import {
 import { useMemo } from "react";
 import centroMorelia from "../../../assets/geojson/centroMorelia";
 import ArrivalToast from "../Route/ArrivalToast.jsx";
+import ProgressWidget from "../Route/ProgressWidget";
 import RouteProgressWidget from "../Route/RouteProgressWidget.jsx";
+import { allende } from "../../../config/bicitasLocation";
+import { askConfirmation, showMessage } from "../../../lib/dialogs";
 
-const allende = {
-  name: "Allende 527",
-  lng: -101.19633730177365,
-  lat: 19.701918925746046,
-};
 
 function MapView({ onLoginClick }) {
   const location = useLocation();
@@ -137,6 +140,33 @@ function MapView({ onLoginClick }) {
   const noticeQuestion = usePlaceQuestion(
     premiumVencido ? null : noticePlace?.id,
   );
+  // Planes: las recomendaciones y el que la persona está siguiendo
+  const [showPlans, setShowPlans] = useState(false);
+  const planner = usePlanner({
+    places,
+    experiencias,
+    visitas,
+    esPremium: !!userData?.es_premium,
+    start: userLocation ?? [allende.lng, allende.lat],
+  });
+  const { activePlan, isFinished, startPlan, completeStop, endPlan } =
+    useActivePlan();
+  const planStops = useMemo(
+    () =>
+      (activePlan?.stopIds ?? [])
+        .map((id) => ({ place: places.find((place) => place.id === id) }))
+        .filter(({ place }) => place),
+    [activePlan, places],
+  );
+  // Si un lugar del plan ya no está disponible, el plan no se puede seguir
+  const isFollowingPlan =
+    !!activePlan &&
+    !isFinished &&
+    !premiumVencido &&
+    planStops.length === activePlan.stopIds.length;
+  const planPlace = isFollowingPlan
+    ? planStops[activePlan.current].place
+    : null;
   const [reactivationClosed, setReactivationClosed] =
     useState(isReactivationSeen);
   const showReactivation = premiumVencido && !reactivationClosed;
@@ -196,7 +226,8 @@ function MapView({ onLoginClick }) {
   const handlePlaceArrival = useCallback((place) => {
     setDestinoId(null);
     setArrivedPlace(place);
-  }, [setArrivedPlace, setDestinoId]);
+    completeStop(place.id);
+  }, [setArrivedPlace, setDestinoId, completeStop]);
 
   const noticePlaceId = noticePlace?.id;
 
@@ -319,6 +350,8 @@ function MapView({ onLoginClick }) {
     setShowNearby(false);
     setClusterPlaces(null);
     setShowChallenge(false);
+    setShowPlans(false);
+    setArrivedPlace(null);
     setSelectedPlace(place);
 
     mapRef.current?.flyTo({
@@ -343,7 +376,7 @@ function MapView({ onLoginClick }) {
 
   const handleDrawRoute = async (place) => {
     if (!userLocationRef.current || !mapRef.current) {
-      alert("Ubicación no disponible");
+      await showMessage("Ubicación no disponible");
       return;
     }
 
@@ -357,7 +390,7 @@ function MapView({ onLoginClick }) {
 
     if (!dibujada) {
       setDestinoId(null);
-      alert("No se pudo calcular la ruta, intenta de nuevo.");
+      await showMessage("No se pudo calcular la ruta, intenta de nuevo.");
     }
   };
   //------------
@@ -373,6 +406,64 @@ function MapView({ onLoginClick }) {
   };
   //------------
 
+  const handleOpenPlans = () => {
+    if (premiumVencido) {
+      openReactivation();
+      return;
+    }
+
+    setSelectedPlace(null);
+    setArrivedPlace(null);
+    setShowPlans(true);
+  };
+
+  // Empieza a seguir un plan y traza el camino a su primera parada
+  const handleStartPlan = async (plan, stops) => {
+    if (bicitasProgress) {
+      await showMessage(
+        "Termina o cancela tu ruta BiCitas antes de empezar un plan.",
+      );
+      return;
+    }
+
+    setShowPlans(false);
+    setSelectedFilterId(null);
+    planner.restart();
+    startPlan(
+      plan.nombre,
+      stops.map(({ place }) => place.id),
+    );
+    handleDrawRoute(stops[0].place);
+  };
+
+  const handleGoToStop = (place) => {
+    setShowPlans(false);
+    handleDrawRoute(place);
+  };
+
+  // Deja el plan y borra el trazo hacia su parada
+  const handleEndPlan = async () => {
+    const confirmado = await askConfirmation("¿Cerrar tu plan?", {
+      confirmLabel: "Cerrar plan",
+      cancelLabel: "Seguir con el plan",
+    });
+
+    if (!confirmado) return;
+
+    setShowPlans(false);
+    endPlan();
+    hideRoute();
+    setDestinoId(null);
+  };
+
+  // Salta la parada actual; el trazo hacia ella ya no sirve
+  const handleSkipStop = () => {
+    completeStop();
+    hideRoute();
+    setDestinoId(null);
+  };
+
+  //------------
   const handleDrawBicitasRoute = async (ruta) => {
     if (premiumVencido) {
       openReactivation();
@@ -411,6 +502,7 @@ function MapView({ onLoginClick }) {
       lugarActual: lugarActual.lugar,
     };
 
+    setSelectedFilterId(null);
     bicitasProgressRef.current = nuevoProgreso;
     setBicitasProgress(nuevoProgreso);
 
@@ -422,8 +514,9 @@ function MapView({ onLoginClick }) {
   const handleCancelRuta = async () => {
     if (!bicitasProgress?.usuarioRutaId) return;
 
-    const confirmado = window.confirm(
+    const confirmado = await askConfirmation(
       "¿Seguro que quieres cancelar esta ruta? Perderás tu avance actual.",
+      { confirmLabel: "Cancelar ruta", cancelLabel: "Seguir" },
     );
 
     if (!confirmado) return;
@@ -432,7 +525,7 @@ function MapView({ onLoginClick }) {
 
     if (error) {
       console.error(error);
-      alert("No se pudo cancelar la ruta, intenta de nuevo.");
+      await showMessage("No se pudo cancelar la ruta, intenta de nuevo.");
       return;
     }
 
@@ -572,13 +665,43 @@ function MapView({ onLoginClick }) {
     placeOpenRef,
   });
   //------------
+  // Lugares que se ven aunque el filtro o la búsqueda no los incluya: el
+  // abierto, el destino, el del aviso y las paradas del plan o de la ruta
+  const activePlaceIds = [
+    selectedPlace?.id,
+    destinoId,
+    noticePlace?.id,
+    ...(isFollowingPlan ? activePlan.stopIds : []),
+    ...(bicitasProgress?.ruta?.ruta_lugar?.map(({ lugar }) => lugar?.id) ?? []),
+  ];
+  // Como texto, para no redibujar los marcadores si la lista no cambió
+  const hiddenActiveIds = places
+    .filter(
+      (place) =>
+        activePlaceIds.includes(place.id) && !visiblePlaces.includes(place),
+    )
+    .map(({ id }) => id)
+    .join(",");
+
+  const mapPlaces = useMemo(() => {
+    if (!hiddenActiveIds) return visiblePlaces;
+
+    const ids = hiddenActiveIds.split(",");
+
+    return [...visiblePlaces, ...places.filter(({ id }) => ids.includes(id))];
+  }, [visiblePlaces, places, hiddenActiveIds]);
+
+  // Lugar al que se dirige la persona
+  const destinationId =
+    destinoId ?? bicitasProgress?.lugarActual?.id ?? planPlace?.id;
+
   usePlaceMarkers({
     mapRef,
     mapReady,
-    places: visiblePlaces,
-    fixedPlaceId: destinoId ?? bicitasProgress?.lugarActual?.id,
+    places: mapPlaces,
+    fixedPlaceId: destinationId,
     getIcon,
-    selectedPlaceId: selectedPlace?.id ?? null,
+    highlightedPlaceId: selectedPlace?.id ?? destinationId ?? null,
     onSelectPlace: setSelectedPlace,
     onSelectCluster: setClusterPlaces,
   });
@@ -667,8 +790,14 @@ function MapView({ onLoginClick }) {
     !novedadVisible &&
     !showNearby &&
     !showChallenge &&
+    !showPlans &&
     !showBicitasCard &&
     !search;
+
+  // La llegada fue a la parada anterior del plan que se sigue
+  const isPlanStop =
+    !!arrivedPlace &&
+    activePlan?.stopIds[activePlan.current - 1] === arrivedPlace.id;
 
   // Desde que aparece ya no se repite al recargar
   useEffect(() => {
@@ -738,16 +867,25 @@ function MapView({ onLoginClick }) {
         es_premium={userData?.es_premium}
         onSelect={(id) => {
           setSelectedFilterId(id);
+
+          // Con un plan o una ruta en curso el trazo se conserva
+          if (isFollowingPlan || bicitasProgress) return;
+
           hideRoute();
           setDestinoId(null);
         }}
+        onOpenPlans={
+          planner.availablePlans.length > 0 || isFollowingPlan
+            ? handleOpenPlans
+            : undefined
+        }
       />
 
       {/* BOTÓN CERCA DE TI */}
       <button
         onClick={() => setShowNearby(true)}
         className={`fixed right-4 z-40 flex items-center justify-center w-12 h-12 rounded-full bg-white/95 text-[#B57A86] shadow-xl ${
-          bicitasProgress ? "bottom-44" : "bottom-28"
+          bicitasProgress || isFollowingPlan ? "bottom-44" : "bottom-28"
         }`}
         aria-label="Cerca de ti"
         title="Cerca de ti"
@@ -774,6 +912,28 @@ function MapView({ onLoginClick }) {
           onClose={() => setClusterPlaces(null)}
         />
       )}
+
+      {/* PLANES */}
+      {showPlans &&
+        (isFollowingPlan ? (
+          <ActivePlanSheet
+            plan={activePlan}
+            stops={planStops}
+            onSelectPlace={handleOpenPlace}
+            onGoToStop={handleGoToStop}
+            onSkip={handleSkipStop}
+            onEnd={handleEndPlan}
+            onClose={() => setShowPlans(false)}
+          />
+        ) : (
+          <PlansSheet
+            planner={planner}
+            startsAtBicitas={!userLocation}
+            onSelectPlace={handleOpenPlace}
+            onStart={handleStartPlan}
+            onClose={() => setShowPlans(false)}
+          />
+        ))}
 
       {/* RETO DEL MES */}
       {showChallenge && reto && (
@@ -929,11 +1089,28 @@ function MapView({ onLoginClick }) {
         />
       )}
 
+      {isFollowingPlan && !bicitasProgress && (
+        <ProgressWidget
+          icon={<LuListChecks />}
+          completadas={activePlan.current}
+          total={planStops.length}
+          siguienteNombre={planPlace.nombre}
+          onClick={() => setShowPlans(true)}
+          onCancel={handleEndPlan}
+          cancelLabel="Cerrar plan"
+        />
+      )}
+
       {/* TOAST DE LLEGADA */}
       <ArrivalToast
         arrivedPlace={arrivedPlace ?? (nearbyVisible ? nearbyPlace : null)}
         isNearby={nearbyVisible}
-        nextPlaceName={bicitasProgress?.lugarActual?.nombre}
+        nextPlaceName={
+          bicitasProgress
+            ? bicitasProgress.lugarActual?.nombre
+            : isPlanStop && planPlace?.nombre
+        }
+        isPlanFinished={isPlanStop && isFinished}
         onRegisterVisit={
           noticeQuestion &&
           (() => handleRegisterVisit(noticePlace, noticeQuestion))

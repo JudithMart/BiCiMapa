@@ -9,7 +9,7 @@ import { getSheetOffset } from "../utils/sheetOffset";
 
 const TIPO_SIN_TIPO = 8;
 const COLOR_SIN_TIPO = "#B57A86";
-// Agranda el marcador del lugar abierto, ver App.css
+// Agranda el marcador del lugar abierto o del destino, ver App.css
 const CLASE_SELECCIONADO = "lugar-seleccionado";
 const RADIO_GRUPO_PIXELES = 45;
 // A partir del siguiente nivel de zoom todos los lugares se ven por separado
@@ -115,20 +115,20 @@ const removeMarker = ({ marker, root }) => {
 
 // Muestra los lugares en el mapa y agrupa los del mismo tipo que están juntos.
 // fixedPlaceId: lugar que siempre se ve por separado (el destino de una ruta)
-// selectedPlaceId: lugar abierto, que se ve más grande
+// highlightedPlaceId: lugar abierto o destino, que se ve más grande y al frente
 export const usePlaceMarkers = ({
   mapRef,
   mapReady,
   places,
   fixedPlaceId,
-  selectedPlaceId,
+  highlightedPlaceId,
   getIcon,
   onSelectPlace,
   onSelectCluster,
 }) => {
   // Marcadores que se ven ahora, guardados por clave
   const visibleMarkersRef = useRef(new Map());
-  const selectedPlaceIdRef = useRef(null);
+  const highlightedPlaceIdRef = useRef(null);
   const getIconRef = useRef(getIcon);
 
   useEffect(() => {
@@ -166,7 +166,7 @@ export const usePlaceMarkers = ({
         .getElement()
         .classList.toggle(
           CLASE_SELECCIONADO,
-          place.id === selectedPlaceIdRef.current,
+          place.id === highlightedPlaceIdRef.current,
         );
       visibleMarkers.set(place.id, item);
     };
@@ -250,14 +250,14 @@ export const usePlaceMarkers = ({
     onSelectCluster,
   ]);
 
-  // Resalta el lugar abierto
+  // Resalta el lugar abierto o el destino
   useEffect(() => {
-    selectedPlaceIdRef.current = selectedPlaceId;
+    highlightedPlaceIdRef.current = highlightedPlaceId;
 
     visibleMarkersRef.current.forEach(({ marker }, key) => {
       marker
         .getElement()
-        .classList.toggle(CLASE_SELECCIONADO, key === selectedPlaceId);
+        .classList.toggle(CLASE_SELECCIONADO, key === highlightedPlaceId);
     });
-  }, [selectedPlaceId]);
+  }, [highlightedPlaceId]);
 };

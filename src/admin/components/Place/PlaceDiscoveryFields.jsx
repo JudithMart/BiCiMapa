@@ -1,11 +1,12 @@
 // src/admin/components/Place/PlaceDiscoveryFields.jsx
 import CheckboxList from "../Form/CheckboxList";
 import FormField from "../Form/FormField";
+import AdminLugarSelector from "../Promotion/AdminLugarSelector";
 
 const FIELD_CLASS =
   "font-sans w-full px-3 py-2 rounded-lg mt-1 border bg-gray-300 border-colorAdmin_gray focus:outline-none focus:ring-2 focus:ring-primary";
 
-// Datos de descubrimiento de un lugar: experiencias, pista, acción para el
+// Datos de descubrimiento de un lugar: experiencias, tiempo de visita, pista, acción para el
 // sello y siguiente lugar sugerido
 function PlaceDiscoveryFields({ form, setForm, experiencias, lugares }) {
   return (
@@ -21,6 +22,22 @@ function PlaceDiscoveryFields({ form, setForm, experiencias, lugares }) {
           }))}
           selectedIds={form.experiencias}
           onChange={(ids) => setForm({ ...form, experiencias: ids })}
+        />
+      </FormField>
+
+      <FormField
+        title="Tiempo de visita (minutos)"
+        help="Cuánto suele quedarse la persona, de 5 a 480. Sirve para armar los planes."
+      >
+        <input
+          type="number"
+          min="5"
+          max="480"
+          value={form.minutos_visita}
+          onChange={(e) =>
+            setForm({ ...form, minutos_visita: e.target.value })
+          }
+          className={FIELD_CLASS}
         />
       </FormField>
 
@@ -48,20 +65,16 @@ function PlaceDiscoveryFields({ form, setForm, experiencias, lugares }) {
       </FormField>
 
       <FormField title="Siguiente lugar sugerido">
-        <select
-          value={form.id_siguiente_lugar}
-          onChange={(e) =>
-            setForm({ ...form, id_siguiente_lugar: e.target.value })
-          }
-          className={FIELD_CLASS}
-        >
-          <option value="">Automático: el más cercano de su experiencia</option>
-          {lugares.map(({ id, nombre }) => (
-            <option key={id} value={id}>
-              {nombre}
-            </option>
-          ))}
-        </select>
+        <div className="mt-1">
+          <AdminLugarSelector
+            lugares={lugares}
+            value={form.id_siguiente_lugar}
+            onChange={(lugar) =>
+              setForm({ ...form, id_siguiente_lugar: lugar?.id ?? "" })
+            }
+            emptyLabel="Automático: el más cercano de su experiencia"
+          />
+        </div>
       </FormField>
     </>
   );

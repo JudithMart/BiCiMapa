@@ -1,41 +1,49 @@
 import React, { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { CiSearch } from "react-icons/ci";
+import { matchesSearch } from "../../../lib/texto";
 
-function AdminLugarSelector({
-  lugares,
-  value,
-  onChange,
-}) {
+// Lista con buscador para elegir un solo lugar.
+// emptyLabel: agrega una primera opción sin lugar, que envía null a onChange
+function AdminLugarSelector({ lugares, value, onChange, emptyLabel }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const selected = lugares.find((l) => l.id === value);
 
   const filtered = lugares.filter(
-    (l) =>
-      l.nombre.toLowerCase().includes(search.toLowerCase()) ||
-      l.slogan.toLowerCase().includes(search.toLowerCase()),
+    ({ nombre, slogan }) =>
+      matchesSearch(nombre, search) || matchesSearch(slogan, search),
   );
+
+  const handleSelect = (lugar) => {
+    onChange(lugar);
+    setOpen(false);
+    setSearch("");
+  };
 
   return (
     <div className="w-full relative  ">
       <button
+        type="button"
         onClick={() => setOpen(!open)}
         className="w-full bg-gray-200 rounded-xl px-4 py-3 flex justify-between items-center "
       >
         {selected ? (
           <div className="flex items-center gap-3">
-            <img
-              src={selected.imagen_url}
-              className="w-10 h-10 rounded-full object-cover"
-            />
+            {selected.imagen_url && (
+              <img
+                src={selected.imagen_url}
+                alt=""
+                className="w-10 h-10 rounded-full object-cover"
+              />
+            )}
 
             <div className="text-left">
               <p className="font-semibold">{selected.nombre}</p>
             </div>
           </div>
         ) : (
-          "Seleccionar lugar"
+          <span className="text-left">{emptyLabel || "Seleccionar lugar"}</span>
         )}
         <ChevronDown
           className={`transition-transform text-texto ${open ? "rotate-180" : ""}`}
@@ -53,27 +61,41 @@ function AdminLugarSelector({
           />
           </div>
 
-          {filtered.map((lugar) => (
-            <div
-              key={lugar.id}
-              onClick={() => {
-                onChange(lugar);
+          <div className="max-h-60 overflow-y-auto">
+            {emptyLabel && !search && (
+              <button
+                type="button"
+                onClick={() => handleSelect(null)}
+                className="w-full p-3 text-left font-sans hover:bg-gray-100"
+              >
+                {emptyLabel}
+              </button>
+            )}
 
-                setOpen(false);
+            {filtered.map((lugar) => (
+              <button
+                key={lugar.id}
+                type="button"
+                onClick={() => handleSelect(lugar)}
+                className="flex items-center gap-3 w-full p-3 text-left hover:bg-gray-100"
+              >
+                {lugar.imagen_url && (
+                  <img
+                    src={lugar.imagen_url}
+                    alt=""
+                    className="w-10 h-10 rounded-full object-cover shrink-0"
+                  />
+                )}
+                <span className="font-normal font-sans">{lugar.nombre}</span>
+              </button>
+            ))}
 
-                setSearch("");
-              }}
-              className="flex items-center gap-3 p-3 hover:bg-gray-100 cursor-pointer"
-            >
-              <img
-                src={lugar.imagen_url}
-                className="w-10 h-10 rounded-full object-cover"
-              />
-              <div>
-                <p className="font-normal font-sans">{lugar.nombre}</p>
-              </div>
-            </div>
-          ))}
+            {filtered.length === 0 && (
+              <p className="p-3 text-center text-sm text-gray-600">
+                No hay lugares que coincidan.
+              </p>
+            )}
+          </div>
         </div>
       )}
     </div>

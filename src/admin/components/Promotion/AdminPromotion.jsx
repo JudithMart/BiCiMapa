@@ -19,6 +19,7 @@ import {
 } from "../../../services/admin_promotion.service";
 import PromotionForm from "../Form/PromotionForm";
 import AdminModalQR from "../AdminModalQR";
+import { askConfirmation, showMessage } from "../../../lib/dialogs";
 
 function AdminPromotion({ promociones }) {
   const [selectedPlace, setSelectedPlace] = useState(null);
@@ -64,7 +65,7 @@ function AdminPromotion({ promociones }) {
 
     if (error) {
       console.error(error);
-      alert("Error al actualizar estado");
+      await showMessage("Error al actualizar estado");
       return;
     }
 
@@ -91,9 +92,10 @@ function AdminPromotion({ promociones }) {
   };
 
   const handleGenerateNewToken = async () => {
-    const confirmacion = window.confirm(
+    const confirmacion = await askConfirmation(
       `¿Generar un nuevo QR para ${selectedPromotion?.lugar?.nombre || "este lugar"}? ` +
         "El QR/token anterior dejará de funcionar de inmediato, aunque siga impreso o pegado en el lugar.",
+      { confirmLabel: "Generar" },
     );
 
     if (!confirmacion) return;
@@ -102,7 +104,7 @@ function AdminPromotion({ promociones }) {
 
     if (error || !data) {
       console.error(error);
-      alert(
+      await showMessage(
         "No se pudo generar el nuevo token/QR. Revisa la consola para más detalle.",
       );
       return;
@@ -130,7 +132,7 @@ function AdminPromotion({ promociones }) {
 
     if (error) {
       console.error(error);
-      alert("Error al guardar");
+      await showMessage("Error al guardar");
       return;
     }
 
@@ -139,8 +141,9 @@ function AdminPromotion({ promociones }) {
   };
 
   const handleDelete = async (place) => {
-    const confirmacion = window.confirm(
+    const confirmacion = await askConfirmation(
       `¿Eliminar la promoción de ${place.lugar?.nombre}?`,
+      { confirmLabel: "Eliminar" },
     );
 
     if (!confirmacion) return;
@@ -149,12 +152,12 @@ function AdminPromotion({ promociones }) {
 
     if (error) {
       console.error(error);
-      alert("Error al eliminar la promoción");
+      await showMessage("Error al eliminar la promoción");
       return;
     }
 
     if (softDeleted) {
-      alert(
+      await showMessage(
         "Esta promoción tiene visitas registradas, así que se desactivó en lugar de eliminarse.",
       );
     }

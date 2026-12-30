@@ -10,6 +10,7 @@ import {
   deleteChallenge,
   updateChallenge,
 } from "../../../services/admin_challenge.service";
+import { askConfirmation, showMessage } from "../../../lib/dialogs";
 
 function AdminChallenge({ reto, lugares }) {
   const [selectedChallenge, setSelectedChallenge] = useState(null);
@@ -65,7 +66,7 @@ function AdminChallenge({ reto, lugares }) {
 
     if (error) {
       console.error(error);
-      alert("Error al guardar");
+      await showMessage("Error al guardar");
       return;
     }
 
@@ -74,7 +75,10 @@ function AdminChallenge({ reto, lugares }) {
   };
 
   const handleDelete = async (challenge) => {
-    const confirmacion = window.confirm(`¿Eliminar a ${challenge.nombre}?`);
+    const confirmacion = await askConfirmation(
+      `¿Eliminar a ${challenge.nombre}?`,
+      { confirmLabel: "Eliminar" },
+    );
 
     if (!confirmacion) return;
 
@@ -82,7 +86,7 @@ function AdminChallenge({ reto, lugares }) {
 
     if (error) {
       console.error(error);
-      alert("Error al eliminar el reto");
+      await showMessage("Error al eliminar el reto");
       return;
     }
 
@@ -96,7 +100,7 @@ function AdminChallenge({ reto, lugares }) {
 
     if (error) {
       console.error(error);
-      alert("Error al actualizar estado");
+      await showMessage("Error al actualizar estado");
       return;
     }
 

@@ -12,6 +12,7 @@ import {
   deleteExperience,
   updateExperience,
 } from "../../../services/admin_experience.service";
+import { askConfirmation, showMessage } from "../../../lib/dialogs";
 
 const EMPTY_FORM = {
   nombre: "",
@@ -52,7 +53,7 @@ function AdminExperience({ experiencias, lugares }) {
     const nombre = form.nombre.trim();
 
     if (!nombre) {
-      alert("Escribe el nombre de la experiencia");
+      await showMessage("Escribe el nombre de la experiencia");
       return;
     }
 
@@ -78,7 +79,7 @@ function AdminExperience({ experiencias, lugares }) {
 
     if (error) {
       console.error(error);
-      alert("Error al guardar");
+      await showMessage("Error al guardar");
       return;
     }
 
@@ -87,7 +88,10 @@ function AdminExperience({ experiencias, lugares }) {
   };
 
   const handleDelete = async (experiencia) => {
-    const confirmacion = window.confirm(`¿Eliminar ${experiencia.nombre}?`);
+    const confirmacion = await askConfirmation(
+      `¿Eliminar ${experiencia.nombre}?`,
+      { confirmLabel: "Eliminar" },
+    );
 
     if (!confirmacion) return;
 
@@ -95,7 +99,7 @@ function AdminExperience({ experiencias, lugares }) {
 
     if (error) {
       console.error(error);
-      alert("Error al eliminar la experiencia");
+      await showMessage("Error al eliminar la experiencia");
       return;
     }
 
@@ -109,7 +113,7 @@ function AdminExperience({ experiencias, lugares }) {
 
     if (error) {
       console.error(error);
-      alert("Error al actualizar estado");
+      await showMessage("Error al actualizar estado");
       return;
     }
 

@@ -11,6 +11,7 @@ import {
   toggleNewFeature,
   updateNewFeature,
 } from "../../../services/admin_features.service";
+import { askConfirmation, showMessage } from "../../../lib/dialogs";
 
 function AdminFeatures({ novedades }) {
   const [selectedFeature, setSelectedFeature] = useState(null);
@@ -61,7 +62,7 @@ function AdminFeatures({ novedades }) {
 
     if (error) {
       console.error(error);
-      alert("Error al guardar");
+      await showMessage("Error al guardar");
       return;
     }
 
@@ -74,7 +75,7 @@ function AdminFeatures({ novedades }) {
 
     if (error) {
       console.error(error);
-      alert("Error al actualizar estado");
+      await showMessage("Error al actualizar estado");
       return;
     }
 
@@ -82,8 +83,9 @@ function AdminFeatures({ novedades }) {
   };
 
   const handleDelete = async (feature) => {
-    const confirmacion = window.confirm(
+    const confirmacion = await askConfirmation(
       `¿Eliminar la novedad ${feature.titulo}?`,
+      { confirmLabel: "Eliminar" },
     );
 
     if (!confirmacion) return;
@@ -92,7 +94,7 @@ function AdminFeatures({ novedades }) {
 
     if (error) {
       console.error(error);
-      alert("Error al eliminar");
+      await showMessage("Error al eliminar");
       return;
     }
 

@@ -18,9 +18,12 @@ import {
   createPlace,
   savePlaceQuestion,
 } from "../../../services/admin_places.service";
+import { askConfirmation, showMessage } from "../../../lib/dialogs";
 
 // Distancia inicial, en metros, para validar una visita
 const RADIO_VISITA = 80;
+// Tiempo de visita inicial, en minutos
+const MINUTOS_VISITA = 30;
 
 function AdminPlace({ lugares }) {
   const [selectedPlace, setSelectedPlace] = useState(null);
@@ -43,6 +46,7 @@ function AdminPlace({ lugares }) {
     id_siguiente_lugar: "",
     experiencias: [],
     radio_visita: RADIO_VISITA,
+    minutos_visita: MINUTOS_VISITA,
     visita: toVisitForm(null),
   });
 
@@ -66,6 +70,7 @@ function AdminPlace({ lugares }) {
         .filter(({ lugarIds }) => lugarIds.includes(place.id))
         .map(({ id }) => id),
       radio_visita: place.radio_visita ?? RADIO_VISITA,
+      minutos_visita: place.minutos_visita ?? MINUTOS_VISITA,
       visita: toVisitForm(place.pregunta_lugar),
     });
     setOpenModal(true);
@@ -79,14 +84,25 @@ function AdminPlace({ lugares }) {
     try {
       pregunta = toSavedQuestion(visita);
     } catch (error) {
-      alert(error.message);
+      await showMessage(error.message);
       return;
     }
 
     values.radio_visita = Number(form.radio_visita);
 
     if (!(values.radio_visita >= 20 && values.radio_visita <= 1000)) {
-      alert("La distancia para validar debe estar entre 20 y 1000 metros.");
+      await showMessage(
+        "La distancia para validar debe estar entre 20 y 1000 metros.",
+      );
+      return;
+    }
+
+    values.minutos_visita = Number(form.minutos_visita);
+
+    if (!(values.minutos_visita >= 5 && values.minutos_visita <= 480)) {
+      await showMessage(
+        "El tiempo de visita debe estar entre 5 y 480 minutos.",
+      );
       return;
     }
 
@@ -98,7 +114,7 @@ function AdminPlace({ lugares }) {
         values.imagen_url = await uploadPlaceImage(form.imagen);
       } catch (error) {
         console.error("Error al subir la imagen:", error);
-        alert("No se pudo subir la imagen, intenta de nuevo.");
+        await showMessage("No se pudo subir la imagen, intenta de nuevo.");
         return;
       }
     }
@@ -119,7 +135,7 @@ function AdminPlace({ lugares }) {
 
     if (error) {
       console.error("Error al guardar lugar:", error);
-      alert(
+      await showMessage(
         error?.code === "23505"
           ? "Ya existe un lugar con ese nombre. Prueba con otro nombre."
           : "Error al guardar",
@@ -140,7 +156,9 @@ function AdminPlace({ lugares }) {
 
     if (experienciasError) {
       console.error("Error al guardar experiencias:", experienciasError);
-      alert("El lugar se guardó, pero no sus experiencias. Edítalo de nuevo.");
+      await showMessage(
+        "El lugar se guardó, pero no sus experiencias. Edítalo de nuevo.",
+      );
     }
 
     const { error: preguntaError } = await savePlaceQuestion(
@@ -150,7 +168,9 @@ function AdminPlace({ lugares }) {
 
     if (preguntaError) {
       console.error("Error al guardar la pregunta:", preguntaError);
-      alert("El lugar se guardó, pero no su pregunta. Edítalo de nuevo.");
+      await showMessage(
+        "El lugar se guardó, pero no su pregunta. Edítalo de nuevo.",
+      );
     }
 
     setOpenModal(false);
@@ -164,7 +184,9 @@ function AdminPlace({ lugares }) {
   };
 
   const handleDelete = async (place) => {
-    const confirmacion = window.confirm(`¿Eliminar a ${place.nombre}?`);
+    const confirmacion = await askConfirmation(`¿Eliminar a ${place.nombre}?`, {
+      confirmLabel: "Eliminar",
+    });
 
     if (!confirmacion) return;
 
@@ -172,12 +194,12 @@ function AdminPlace({ lugares }) {
 
     if (error) {
       console.error(error);
-      alert("Error al eliminar el lugar");
+      await showMessage("Error al eliminar el lugar");
       return;
     }
 
     if (softDeleted) {
-      alert(
+      await showMessage(
         "Este lugar tiene visitas registradas, así que se desactivó en lugar de eliminarse.",
       );
     }
@@ -312,6 +334,7 @@ function AdminPlace({ lugares }) {
                 id_siguiente_lugar: "",
                 experiencias: [],
                 radio_visita: RADIO_VISITA,
+                minutos_visita: MINUTOS_VISITA,
                 visita: toVisitForm(null),
               });
 

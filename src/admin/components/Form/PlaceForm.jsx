@@ -93,13 +93,18 @@ function PlaceForm({ form, setForm, experiencias, lugares, onSave }) {
         />
       </div>
 
-      <PlaceDiscoveryFields
-        form={form}
-        setForm={setForm}
-        experiencias={experiencias}
-        lugares={lugares}
-      />
-      <PlaceVisitFields form={form} setForm={setForm} />
+      {/* Al crear un lugar desde una ruta solo se piden los datos básicos */}
+      {experiencias && (
+        <>
+          <PlaceDiscoveryFields
+            form={form}
+            setForm={setForm}
+            experiencias={experiencias}
+            lugares={lugares}
+          />
+          <PlaceVisitFields form={form} setForm={setForm} />
+        </>
+      )}
       {/* LOCACIÓN */}
       <LocationSearch form={form} setForm={setForm} />
       <AdminLocationMap form={form} setForm={setForm} />

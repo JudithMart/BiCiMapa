@@ -13,6 +13,7 @@ import {
 } from "../../services/admin_reports.service";
 
 import { generateGeneralMonthlyReportPDF } from "../utils/Generategeneralmonthlyreportpdf";
+import { showMessage } from "../../lib/dialogs";
 
 function AdminDashboardPage() {
   const [stats, setStats] = useState(null);
@@ -47,7 +48,7 @@ function AdminDashboardPage() {
     // Sin todos los datos no se genera: un reporte vacío parecería real
     if (visitsMonthly.error || premiumReport.error) {
       console.error(visitsMonthly.error || premiumReport.error);
-      alert("No se pudo generar el reporte, intenta de nuevo.");
+      await showMessage("No se pudo generar el reporte, intenta de nuevo.");
       setDownloadingReport(false);
       return;
     }

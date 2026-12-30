@@ -1,5 +1,6 @@
 import React from "react";
 import ButtonPink from "../../../shared/components/ButtonPink";
+import PlaceCheckboxList from "./PlaceCheckboxList";
 
 function ChallengeForm({ form, setForm, lugares, onSave }) {
   return (
@@ -98,38 +99,11 @@ function ChallengeForm({ form, setForm, lugares, onSave }) {
       <div className="mt-5 w-full flex flex-col pl-6 px-5">
         <p className="font-semibold">Lugares del reto</p>
 
-        <div className="mt-3 grid grid-cols-2 gap-2 max-h-52 overflow-y-auto">
-          {lugares.map((lugar) => {
-            const seleccionado = form.lugares.includes(lugar.id);
-
-            return (
-              <label
-                key={lugar.id}
-                className="flex items-center gap-2 text-sm bg-gray-200 rounded-lg p-2 cursor-pointer"
-              >
-                <input
-                  type="checkbox"
-                  checked={seleccionado}
-                  onChange={(e) => {
-                    if (e.target.checked) {
-                      setForm({
-                        ...form,
-                        lugares: [...form.lugares, lugar.id],
-                      });
-                    } else {
-                      setForm({
-                        ...form,
-                        lugares: form.lugares.filter((id) => id !== lugar.id),
-                      });
-                    }
-                  }}
-                />
-
-                {lugar.nombre}
-              </label>
-            );
-          })}
-        </div>
+        <PlaceCheckboxList
+          lugares={lugares}
+          selectedIds={form.lugares}
+          onChange={(ids) => setForm({ ...form, lugares: ids })}
+        />
       </div>
 
       <div className="mt-5 w-full flex flex-col justify-start pl-6 px-5">

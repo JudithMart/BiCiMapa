@@ -21,6 +21,7 @@ import {
   getAllPlaces,
   uploadPlaceImage,
 } from "../../../services/admin_places.service";
+import { askConfirmation, showMessage } from "../../../lib/dialogs";
 
 function AdminBicitasRoutes({ rutas }) {
   const [selectedPlace, setSelectedPlace] = useState(null);
@@ -114,7 +115,7 @@ function AdminBicitasRoutes({ rutas }) {
 
     if (error) {
       console.error(error);
-      alert("Error al guardar");
+      await showMessage("Error al guardar");
       return;
     }
 
@@ -163,7 +164,7 @@ function AdminBicitasRoutes({ rutas }) {
         values.imagen_url = await uploadPlaceImage(form.imagen);
       } catch (error) {
         console.error("Error al subir la imagen:", error);
-        alert("No se pudo subir la imagen, intenta de nuevo.");
+        await showMessage("No se pudo subir la imagen, intenta de nuevo.");
         return;
       }
     }
@@ -178,7 +179,7 @@ function AdminBicitasRoutes({ rutas }) {
 
     if (error) {
       console.error("Error al guardar lugar:", error);
-      alert(
+      await showMessage(
         error?.code === "23505"
           ? "Ya existe un lugar con ese nombre. Prueba con otro nombre."
           : "Error al guardar",
@@ -191,7 +192,9 @@ function AdminBicitasRoutes({ rutas }) {
   };
 
   const handleDelete = async (route) => {
-    const confirmacion = window.confirm(`¿Eliminar a ${route.nombre}?`);
+    const confirmacion = await askConfirmation(`¿Eliminar a ${route.nombre}?`, {
+      confirmLabel: "Eliminar",
+    });
 
     if (!confirmacion) return;
 

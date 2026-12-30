@@ -1,7 +1,7 @@
 // src/admin/components/Form/ExperienceForm.jsx
 import ButtonPink from "../../../shared/components/ButtonPink";
-import CheckboxList from "./CheckboxList";
 import FormField from "./FormField";
+import PlaceCheckboxList from "./PlaceCheckboxList";
 
 const INPUT_CLASS =
   "font-sans w-full px-3 py-2 rounded-lg mt-1 border bg-gray-300 border-colorAdmin_gray focus:outline-none focus:ring-2 focus:ring-primary";
@@ -53,8 +53,8 @@ function ExperienceForm({ form, setForm, lugares, onSave }) {
         title="Lugares"
         help="La experiencia aparece en el mapa cuando tiene al menos un lugar."
       >
-        <CheckboxList
-          options={lugares.map(({ id, nombre }) => ({ id, label: nombre }))}
+        <PlaceCheckboxList
+          lugares={lugares}
           selectedIds={form.lugares}
           onChange={(ids) => setForm({ ...form, lugares: ids })}
         />

@@ -7,6 +7,7 @@ import {
   LuTicket,
   LuBike,
   LuCompass,
+  LuListChecks,
   LuMenu,
   LuX,
   LuRoute,
@@ -59,6 +60,11 @@ export default function AdminNavbar() {
       label: "Experiencias",
       path: "/bicitas_historicas_manager/bicitas/experiencias",
       icon: <LuCompass size={18} />,
+    },
+    {
+      label: "Planes",
+      path: "/bicitas_historicas_manager/bicitas/planes",
+      icon: <LuListChecks size={18} />,
     },
     {
       label: "Rutas",

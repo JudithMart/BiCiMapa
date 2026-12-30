@@ -16,6 +16,7 @@ import Validation from "./user/pages/Validation";
 import Favorites from "./user/pages/Favorites";
 import ProtectedRoute from "./user/components/ProtectedRoute";
 import ActivePremiumRoute from "./user/components/ActivePremiumRoute";
+import DialogHost from "./shared/components/DialogHost";
 import NotFound from "./shared/components/NotFound";
 import ResetPassword from "./user/pages/ResetPassword";
 
@@ -29,6 +30,7 @@ import AdminPromotionPage from "./admin/pages/AdminPromotionPage";
 import AdminBicitasRoutesPage from "./admin/pages/AdminBicitasRoutesPage";
 import AdminChallengePage from "./admin/pages/AdminChallengePage";
 import AdminExperiencePage from "./admin/pages/AdminExperiencePage";
+import AdminPlanPage from "./admin/pages/AdminPlanPage";
 import AdminFeaturesPage from "./admin/pages/AdminFeaturesPage";
 
 function App() {
@@ -61,6 +63,7 @@ function App() {
 
   return (
     <BrowserRouter>
+      <DialogHost />
       {loading ? (
         <ProtectedRoute />
       ) : (
@@ -186,6 +189,10 @@ function App() {
               <Route
                 path="/bicitas_historicas_manager/bicitas/experiencias"
                 element={<AdminExperiencePage />}
+              />
+              <Route
+                path="/bicitas_historicas_manager/bicitas/planes"
+                element={<AdminPlanPage />}
               />
                <Route
                 path="/bicitas_historicas_manager/bicitas/novedades"

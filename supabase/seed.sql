@@ -158,3 +158,15 @@ insert into public.pregunta_lugar (id_lugar, pregunta, opciones, respuesta)
 select id, '¿De qué color es la bici pintada en la pared?', array['Roja', 'Azul', 'Amarilla'], 'Azul'
 from public.lugar
 where slug in ('cafe-segundo', 'cafe-de-prueba');
+
+-- ---------------------------------------------------------------- Planes
+
+-- Participan todos menos baños, ciclopuertos y hoteles
+insert into public.plan_lugar (id_plan, id_lugar)
+select plan.id, lugar.id
+from public.plan
+cross join public.lugar
+where lugar.id_tipo not in (2, 4, 6);
+
+update public.lugar set minutos_visita = 45 where slug = 'comida-de-prueba';
+update public.lugar set minutos_visita = 15 where slug = 'mirador-de-prueba';

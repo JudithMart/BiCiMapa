@@ -4,6 +4,7 @@ import QRCode from "react-qr-code";
 import { toPng } from "html-to-image";
 import { parseDbDate } from "../../lib/fechas";
 import { FiCopy, FiDownload, FiRefreshCcw } from "react-icons/fi";
+import { showMessage } from "../../lib/dialogs";
 
 const Button = ({ icon, text, color, onClick }) => (
   <button
@@ -38,9 +39,9 @@ export default function AdminModalQR({
   const handleCopyToken = async () => {
     try {
       await navigator.clipboard.writeText(token.token);
-      alert("Token copiado al portapapeles");
+      await showMessage("Token copiado al portapapeles");
     } catch {
-      alert("No se pudo copiar el token");
+      await showMessage("No se pudo copiar el token");
     }
   };
 

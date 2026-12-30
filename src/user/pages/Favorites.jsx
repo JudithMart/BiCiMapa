@@ -6,6 +6,7 @@ import {
 } from "../../services/lugar.service";
 
 import { useAuth } from "../../context/AuthContext";
+import { showMessage } from "../../lib/dialogs";
 
 function Favorites() {
   // null mientras se cargan
@@ -37,7 +38,7 @@ function Favorites() {
 
     if (error) {
       console.error(error);
-      alert("No se pudo quitar el lugar, intenta de nuevo.");
+      await showMessage("No se pudo quitar el lugar, intenta de nuevo.");
       return;
     }
 

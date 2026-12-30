@@ -5,6 +5,7 @@ import {
   getVisitasRequeridas,
   updateVisitasRequeridas,
 } from "../../../services/admin_premium.service";
+import { showMessage } from "../../../lib/dialogs";
 
 // Aviso de quién ya reunió las visitas para ser Premium. El administrador
 // decide a quién activarlo y cuántas visitas se piden
@@ -37,7 +38,7 @@ function PremiumCandidates({ usuarios, onActivate, onOpenVisits }) {
     const total = Number(nuevoTotal);
 
     if (!Number.isInteger(total) || total < 1 || total > 100) {
-      alert("Escribe un número de visitas entre 1 y 100.");
+      await showMessage("Escribe un número de visitas entre 1 y 100.");
       return;
     }
 
@@ -45,7 +46,7 @@ function PremiumCandidates({ usuarios, onActivate, onOpenVisits }) {
 
     if (error) {
       console.error(error);
-      alert("No se pudo guardar el número de visitas.");
+      await showMessage("No se pudo guardar el número de visitas.");
       return;
     }
 

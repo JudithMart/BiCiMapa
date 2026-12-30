@@ -1,5 +1,6 @@
 // src/services/admin_experience.service.js
 import { supabase } from "../lib/supabase";
+import { savePlaceLinks } from "./admin_place_links.service";
 
 // CRUD EXPERIENCIAS
 export const getAllExperiences = async () => {
@@ -11,34 +12,8 @@ export const getAllExperiences = async () => {
   return { data, error };
 };
 
-// Deja en la experiencia solo los lugares elegidos. Primero agrega y después
-// quita, para que un error a la mitad no la deje sin lugares
-const saveExperiencePlaces = async (idExperiencia, lugares) => {
-  if (lugares.length) {
-    const { error } = await supabase.from("lugar_experiencia").upsert(
-      lugares.map((id_lugar) => ({
-        id_experiencia: idExperiencia,
-        id_lugar,
-      })),
-      { onConflict: "id_lugar,id_experiencia", ignoreDuplicates: true },
-    );
-
-    if (error) return { error };
-  }
-
-  let quitar = supabase
-    .from("lugar_experiencia")
-    .delete()
-    .eq("id_experiencia", idExperiencia);
-
-  if (lugares.length) {
-    quitar = quitar.not("id_lugar", "in", `(${lugares.join(",")})`);
-  }
-
-  const { error } = await quitar;
-
-  return { error };
-};
+const saveExperiencePlaces = (idExperiencia, lugares) =>
+  savePlaceLinks("lugar_experiencia", "id_experiencia", idExperiencia, lugares);
 
 export const createExperience = async (values, lugares) => {
   const { data, error } = await supabase

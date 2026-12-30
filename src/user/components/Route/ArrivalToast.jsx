@@ -7,12 +7,14 @@ const DURACION_MS = 4000;
 
 // Aviso de llegada a un lugar o a una parada de la ruta.
 // isNearby: la persona abrió la app estando ahí, sin seguir una ruta
+// isPlanFinished: era la última parada del plan que seguía
 // onRegisterVisit: si el lugar tiene pregunta, el aviso no se cierra solo y
 // muestra el botón para registrar la visita
 function ArrivalToast({
   arrivedPlace,
   isNearby,
   nextPlaceName,
+  isPlanFinished,
   onRegisterVisit,
   onDone,
 }) {
@@ -34,6 +36,7 @@ function ArrivalToast({
     <>
       ¡Llegaste a {arrivedPlace.nombre}!
       {nextPlaceName && ` Siguiente: ${nextPlaceName}`}
+      {isPlanFinished && " Completaste tu plan."}
     </>
   );
 

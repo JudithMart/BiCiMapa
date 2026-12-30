@@ -12,6 +12,7 @@ import Search from "../Search";
 import UserVisit from "../Dashboard/UserVisit";
 import PremiumCandidates from "./PremiumCandidates";
 import { useUserVisits } from "../../hooks/useUserVisits";
+import { askConfirmation, showMessage } from "../../../lib/dialogs";
 
 function AdminUser({ usuarios }) {
   const [selectedUser, setSelectedUser] = useState(null);
@@ -44,7 +45,7 @@ function AdminUser({ usuarios }) {
 
     if (error) {
       console.error(error);
-      alert("Error al guardar: " + error.message);
+      await showMessage("Error al guardar: " + error.message);
       return;
     }
 
@@ -56,7 +57,7 @@ function AdminUser({ usuarios }) {
   const handlePremium = async (user) => {
     const { error } = await togglePremium(user.id, user.es_premium);
     if (error) {
-      alert("No se pudo actualizar el estado premium");
+      await showMessage("No se pudo actualizar el estado premium");
       return;
     }
 
@@ -65,17 +66,19 @@ function AdminUser({ usuarios }) {
 
   const handleDeactivate = async (user) => {
     if (user.rol === "admin") {
-      alert("No puedes desactivar un administrador.");
+      await showMessage("No puedes desactivar un administrador.");
       return;
     }
 
-    const confirmacion = window.confirm(`¿Desactivar a ${user.nombre}?`);
+    const confirmacion = await askConfirmation(`¿Desactivar a ${user.nombre}?`, {
+      confirmLabel: "Desactivar",
+    });
 
     if (!confirmacion) return;
 
     const { error } = await deactivateUser(user.id);
     if (error) {
-      alert("No se pudo desactivar al usuario");
+      await showMessage("No se pudo desactivar al usuario");
       return;
     }
 
