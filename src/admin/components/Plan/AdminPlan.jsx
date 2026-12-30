@@ -6,8 +6,10 @@ import AdminFormModal from "../AdminFormModal";
 import Search from "../Search";
 import AdminTable from "../AdminTable";
 import PlanForm from "../Form/PlanForm";
+import TypeVisitTimes from "./TypeVisitTimes";
 import { planTypes } from "../../../config/planTypes";
 import { formatMinutes } from "../../../lib/tiempo";
+import { isValidVisitMinutes, parseVisitMinutes } from "../../../lib/visitTime";
 import {
   createPlan,
   deletePlan,
@@ -29,7 +31,7 @@ const EMPTY_FORM = {
 };
 
 // Administración de los planes y de los lugares que participan en cada uno
-function AdminPlan({ planes, lugares }) {
+function AdminPlan({ planes, lugares, tipos }) {
   const [selectedPlan, setSelectedPlan] = useState(null);
   const [openModal, setOpenModal] = useState(false);
   const [search, setSearch] = useState("");
@@ -71,16 +73,18 @@ function AdminPlan({ planes, lugares }) {
 
     // Solo los tiempos de visita que cambiaron, de lugares elegidos
     const visitChanges = lugares
-      .filter(
-        ({ id, minutos_visita }) =>
-          form.lugares.includes(id) &&
-          id in form.minutosVisita &&
-          Number(form.minutosVisita[id]) !== minutos_visita,
-      )
-      .map(({ id }) => ({ id, minutos: Number(form.minutosVisita[id]) }));
+      .filter(({ id }) => form.lugares.includes(id) && id in form.minutosVisita)
+      .map(({ id, minutos_visita }) => ({
+        id,
+        anterior: minutos_visita,
+        minutos: parseVisitMinutes(form.minutosVisita[id]),
+      }))
+      .filter(({ anterior, minutos }) => anterior !== minutos);
 
     if (
-      visitChanges.some(({ minutos }) => !(minutos >= 5 && minutos <= 480))
+      visitChanges.some(
+        ({ minutos }) => minutos !== null && !isValidVisitMinutes(minutos),
+      )
     ) {
       await showMessage(
         "El tiempo de visita de cada lugar debe estar entre 5 y 480 minutos.",
@@ -246,6 +250,8 @@ function AdminPlan({ planes, lugares }) {
           onDeactivate={handleDelete}
         />
       </div>
+
+      <TypeVisitTimes tipos={tipos} />
 
       <AdminFormModal open={openModal} onClose={() => setOpenModal(false)}>
         <PlanForm

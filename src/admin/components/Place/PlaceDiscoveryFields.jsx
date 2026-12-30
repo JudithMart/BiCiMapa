@@ -27,12 +27,13 @@ function PlaceDiscoveryFields({ form, setForm, experiencias, lugares }) {
 
       <FormField
         title="Tiempo de visita (minutos)"
-        help="Cuánto suele quedarse la persona, de 5 a 480. Sirve para armar los planes."
+        help="Déjalo vacío para usar el de su tipo, que se cambia en Planes. Sirve para armar los planes."
       >
         <input
           type="number"
           min="5"
           max="480"
+          placeholder="El de su tipo"
           value={form.minutos_visita}
           onChange={(e) =>
             setForm({ ...form, minutos_visita: e.target.value })

@@ -19,11 +19,10 @@ import {
   savePlaceQuestion,
 } from "../../../services/admin_places.service";
 import { askConfirmation, showMessage } from "../../../lib/dialogs";
+import { isValidVisitMinutes, parseVisitMinutes } from "../../../lib/visitTime";
 
 // Distancia inicial, en metros, para validar una visita
 const RADIO_VISITA = 80;
-// Tiempo de visita inicial, en minutos
-const MINUTOS_VISITA = 30;
 
 function AdminPlace({ lugares }) {
   const [selectedPlace, setSelectedPlace] = useState(null);
@@ -46,7 +45,7 @@ function AdminPlace({ lugares }) {
     id_siguiente_lugar: "",
     experiencias: [],
     radio_visita: RADIO_VISITA,
-    minutos_visita: MINUTOS_VISITA,
+    minutos_visita: "",
     visita: toVisitForm(null),
   });
 
@@ -70,7 +69,7 @@ function AdminPlace({ lugares }) {
         .filter(({ lugarIds }) => lugarIds.includes(place.id))
         .map(({ id }) => id),
       radio_visita: place.radio_visita ?? RADIO_VISITA,
-      minutos_visita: place.minutos_visita ?? MINUTOS_VISITA,
+      minutos_visita: place.minutos_visita ?? "",
       visita: toVisitForm(place.pregunta_lugar),
     });
     setOpenModal(true);
@@ -97,9 +96,12 @@ function AdminPlace({ lugares }) {
       return;
     }
 
-    values.minutos_visita = Number(form.minutos_visita);
+    values.minutos_visita = parseVisitMinutes(form.minutos_visita);
 
-    if (!(values.minutos_visita >= 5 && values.minutos_visita <= 480)) {
+    if (
+      values.minutos_visita !== null &&
+      !isValidVisitMinutes(values.minutos_visita)
+    ) {
       await showMessage(
         "El tiempo de visita debe estar entre 5 y 480 minutos.",
       );
@@ -334,7 +336,7 @@ function AdminPlace({ lugares }) {
                 id_siguiente_lugar: "",
                 experiencias: [],
                 radio_visita: RADIO_VISITA,
-                minutos_visita: MINUTOS_VISITA,
+                minutos_visita: "",
                 visita: toVisitForm(null),
               });
 

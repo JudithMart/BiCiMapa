@@ -67,6 +67,10 @@ insert into public.tipo (id, nombre, color_hex) values
 
 select setval('public.tipo_id_seq', 8);
 
+update public.tipo set minutos_visita = 5 where nombre in ('Baño', 'Ciclopuerto');
+update public.tipo set minutos_visita = 15 where nombre = 'Hotel';
+update public.tipo set minutos_visita = 60 where nombre in ('Comida', 'Bar', 'Turístico');
+
 insert into public.lugar
   (id, nombre, slug, slogan, descripcion, latitud, longitud, id_tipo, es_convenio)
 values

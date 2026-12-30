@@ -2,6 +2,7 @@
 import ButtonPink from "../../../shared/components/ButtonPink";
 import { PLAN_TIMES, planTypes } from "../../../config/planTypes";
 import { formatMinutes } from "../../../lib/tiempo";
+import { getVisitMinutes, parseVisitMinutes } from "../../../lib/visitTime";
 import CheckboxList from "./CheckboxList";
 import FormField from "./FormField";
 import PlaceCheckboxList from "./PlaceCheckboxList";
@@ -12,15 +13,19 @@ const INPUT_CLASS =
 
 // Formulario para crear o editar un plan
 function PlanForm({ form, setForm, lugares, onSave }) {
-  // Los tiempos de visita que se cambian aquí se guardan junto con el plan
-  const getVisitMinutes = ({ id, minutos_visita }) =>
-    form.minutosVisita[id] ?? minutos_visita;
+  // Los tiempos de visita que se cambian aquí se guardan junto con el plan.
+  // Vacío significa que el lugar usa el tiempo de su tipo
+  const getOwnMinutes = ({ id, minutos_visita }) =>
+    form.minutosVisita[id] ?? minutos_visita ?? "";
 
   const selectedPlaces = lugares
     .filter(({ id }) => form.lugares.includes(id))
     .map((lugar) => ({
       ...lugar,
-      minutos_visita: Number(getVisitMinutes(lugar)),
+      minutos_visita: getVisitMinutes({
+        ...lugar,
+        minutos_visita: parseVisitMinutes(getOwnMinutes(lugar)),
+      }),
     }));
 
   return (
@@ -79,7 +84,7 @@ function PlanForm({ form, setForm, lugares, onSave }) {
 
       <FormField
         title="Lugares que participan"
-        help="El plan solo recomienda estos lugares. Los minutos son lo que dura la visita y se pueden cambiar; aplican a todos los planes."
+        help="El plan solo recomienda estos lugares. Los minutos en gris son los de su tipo; escribe otros si ese lugar toma más o menos. Aplican a todos los planes."
       >
         <PlaceCheckboxList
           lugares={lugares}
@@ -92,7 +97,8 @@ function PlanForm({ form, setForm, lugares, onSave }) {
                 min="5"
                 max="480"
                 aria-label={`Minutos de visita en ${lugar.nombre}`}
-                value={getVisitMinutes(lugar)}
+                value={getOwnMinutes(lugar)}
+                placeholder={getVisitMinutes({ tipo: lugar.tipo })}
                 onChange={(e) =>
                   setForm({
                     ...form,

@@ -9,6 +9,7 @@ Funciones para:
 */
 
 import { supabase } from "../lib/supabase";
+import { getVisitMinutes } from "../lib/visitTime";
 
 export const addPlace = async (
   nombre,
@@ -47,8 +48,14 @@ export const getPlaces = async () => {
     .eq("activo", true)
 
     .eq("promocion.activa", true);
- 
-  return { places: data, error };
+
+  // Los planes necesitan el tiempo de visita ya resuelto
+  const places = data?.map((place) => ({
+    ...place,
+    minutos_visita: getVisitMinutes(place),
+  }));
+
+  return { places, error };
 };
  
 export const getPlaceById = async (id) => {
