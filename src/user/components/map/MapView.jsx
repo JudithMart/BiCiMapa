@@ -1,5 +1,5 @@
 import { useCallback, useRef, useEffect, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { LocateFixed, Search } from "lucide-react";
 import { LuListChecks } from "react-icons/lu";
@@ -33,10 +33,12 @@ import PlansSheet from "../plan/PlansSheet";
 import { estimateRouteInfo } from "./utils/estimateRouteInfo";
 import { buildMapFilters } from "./utils/mapFilters";
 import { getNextPlace } from "./utils/getNextPlace";
+import { getPlaceStamps } from "../../utils/passportProgress";
 import { getSheetOffset } from "./utils/sheetOffset";
 import { sortByDistance } from "./utils/sortByDistance";
 import { useExperiencias } from "../../../shared/hooks/useExperiencias";
 import { useMonthlyChallenge } from "../../hooks/useMonthlyChallenge";
+import { usePassports } from "../../hooks/usePassports";
 import { useActivePlan } from "../../hooks/useActivePlan";
 import { usePlanner } from "../../hooks/usePlanner";
 import { useNearbyVisit } from "../../hooks/useNearbyVisit";
@@ -69,6 +71,7 @@ import { askConfirmation, showMessage } from "../../../lib/dialogs";
 
 function MapView({ onLoginClick }) {
   const location = useLocation();
+  const navigate = useNavigate();
   const { userData } = useAuth();
   const mapRef = useRef(null);
   const mapContainerRef = useRef(null);
@@ -127,6 +130,7 @@ function MapView({ onLoginClick }) {
   // Con el Premium terminado solo queda el mapa: sin reto, visitas ni rutas
   const premiumVencido = !!userData?.premium_vencido;
   const reto = premiumVencido ? null : retoDelMes;
+  const { passports, refreshStamps } = usePassports(userData?.id);
   const placeQuestion = usePlaceQuestion(
     premiumVencido ? null : selectedPlace?.id,
   );
@@ -957,7 +961,10 @@ function MapView({ onLoginClick }) {
           reto={
             reto?.lugarIds.includes(visitToRegister.place.id) ? reto : null
           }
-          onRegistered={refreshChallenge}
+          onRegistered={() =>
+            Promise.all([refreshChallenge(), refreshStamps()])
+          }
+          onOpenPassport={() => navigate("/pasaporte")}
           onOpenChallenge={() => {
             setVisitToRegister(null);
             setShowChallenge(true);
@@ -1060,6 +1067,12 @@ function MapView({ onLoginClick }) {
                   setSelectedPlace(null);
                   setShowChallenge(true);
                 }}
+                stamps={
+                  premiumVencido
+                    ? []
+                    : getPlaceStamps(passports, selectedPlace.id)
+                }
+                accionSello={selectedPlace.accion_sello}
                 onRegisterVisit={
                   placeQuestion &&
                   (() => handleRegisterVisit(selectedPlace, placeQuestion))

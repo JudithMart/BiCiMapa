@@ -3,10 +3,12 @@ import { useNavigate } from "react-router-dom";
 import { IoLogOutOutline } from "react-icons/io5";
 import { useAuth } from "../../context/AuthContext";
 import { logoutUser } from "../../services/auth.service";
+import PassportBanner from "./passport/PassportBanner";
 import PremiumStatus from "./profile/PremiumStatus";
 import ProfileChallenges from "./profile/ProfileChallenges";
 import ProfileTabs from "./profile/ProfileTabs";
 import VisitedPlaces from "./profile/VisitedPlaces";
+import ScreenHeader from "./ScreenHeader";
 
 // Perfil del usuario: estado de su Premium, sus retos y lugares visitados
 function ProfileC({
@@ -17,6 +19,7 @@ function ProfileC({
   hasError,
   retos,
   lugares,
+  passports,
 }) {
   const navigate = useNavigate();
   const { setUserAuth, setUserData } = useAuth();
@@ -49,31 +52,21 @@ function ProfileC({
       className="relative flex flex-col w-full h-dvh bg-cover bg-center overflow-hidden"
       style={{ backgroundImage: "url('/Fondos/FondoCafe.png')" }}
     >
-      {/* Botón de cerrar sesión */}
-      <button
-        className="absolute top-12 right-4 z-50    transition-colors"
-        title="Cerrar sesión"
-        onClick={handleLogout}
-        name="Cerrar sesión"
+      <ScreenHeader
+        title={[nombre1, nombre2, apellido1].filter(Boolean).join(" ")}
+        highlight={apellido2}
       >
-        <IoLogOutOutline className="text-primary" size={24} />
-      </button>
-      <div className="py-8  mt-1 w-full bg-[#ffffff]/75 flex items-center rounded-b-2xl shadow-lg ">
-        <div className="rounded-full ml-5 w-24 aspect-square overflow-hidden flex items-center justify-center  shadow-md">
-          <img
-            className="object-cover w-full h-full"
-            src="/Avatar/Avatar.png"
-            alt="Avatar"
-          />
-        </div>
-        <div>
-          <p className="text-texto ml-3 text-2xl font-bold">
-            {/* Mostrar nombres y apellidos, el último en color primario */}
-            {nombre1} {nombre2} {apellido1}
-            {apellido2 && <span className="text-primary"> {apellido2}</span>}
-          </p>
-        </div>
-      </div>
+        {/* Botón de cerrar sesión */}
+        <button
+          type="button"
+          className="self-start flex items-center justify-center w-11 h-11 -mr-1 shrink-0"
+          title="Cerrar sesión"
+          aria-label="Cerrar sesión"
+          onClick={handleLogout}
+        >
+          <IoLogOutOutline className="text-primary" size={24} />
+        </button>
+      </ScreenHeader>
       <div className="px-3 pt-4 pb-28 w-full flex-1 min-h-0 overflow-y-auto scrollbar-hide">
         <div className="w-full max-w-xl mx-auto">
           <PremiumStatus
@@ -81,6 +74,13 @@ function ProfileC({
             fechaExpiracion={fecha_expiracion}
             onGoToBicitas={() => navigate("/mapa?goto=allende")}
           />
+
+          {passports.length > 0 && (
+            <PassportBanner
+              passports={passports}
+              onOpen={() => navigate("/pasaporte")}
+            />
+          )}
 
           {isLoading && (
             <p className="mt-6 text-center text-sm text-gray-500">

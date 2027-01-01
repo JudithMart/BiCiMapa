@@ -54,7 +54,7 @@ function PlaceDiscoveryFields({ form, setForm, experiencias, lugares }) {
 
       <FormField
         title="Acción para el sello"
-        help="Se mostrará en la app cuando esté listo el Pasaporte."
+        help="Se muestra en la tarjeta si el lugar participa en un pasaporte."
       >
         <input
           type="text"

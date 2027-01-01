@@ -11,6 +11,7 @@ import {
   LuMenu,
   LuX,
   LuRoute,
+  LuStamp,
   LuFlag,
   LuChartNoAxesColumn,
   LuLogOut,
@@ -67,6 +68,11 @@ export default function AdminNavbar() {
       icon: <LuListChecks size={18} />,
     },
     {
+      label: "Pasaporte",
+      path: "/bicitas_historicas_manager/bicitas/pasaporte",
+      icon: <LuStamp size={18} />,
+    },
+    {
       label: "Rutas",
       path: "/bicitas_historicas_manager/bicitas/rutas",
       icon: <LuRoute size={18} />,
@@ -110,15 +116,16 @@ export default function AdminNavbar() {
         />
       )}
 
+      {/* En pantallas bajas se junta el menú para que quepan todas las secciones */}
       <nav
         className={`
-        bg-colorAdmin_gray text-white shadow-lg flex flex-col py-10 fixed md:relative top-0 left-0  z-50
+        bg-colorAdmin_gray text-white shadow-lg flex flex-col py-10 [@media(max-height:860px)]:py-5 max-md:overflow-y-auto scrollbar-hide fixed md:relative top-0 left-0  z-50
  h-dvh w-72   rounded-r-[50px] transform transition-transform duration-300
 
         ${open ? "translate-x-0" : "-translate-x-full md:translate-x-0  "}
       `}
       >
-        <div className="flex gap-10  px-8  mb-10">
+        <div className="flex gap-10  px-8  mb-10 [@media(max-height:860px)]:mb-4">
           <div>
             {" "}
             <button
@@ -146,7 +153,7 @@ export default function AdminNavbar() {
                 onClick={() => setOpen(false)}
                 className={`
                 flex items-center gap-4
-                px-5 py-4 rounded-full
+                px-5 py-4 [@media(max-height:860px)]:py-2.5 rounded-full
                 transition
 
                 ${active ? "bg-primary shadow-lg md:w-72 " : "hover:bg-white/10"}
@@ -175,7 +182,7 @@ export default function AdminNavbar() {
                     onClick={() => setOpen(false)}
                     className={`
                     flex items-center gap-3
-                    px-4 py-3
+                    px-4 py-3 [@media(max-height:860px)]:py-2
                     rounded-full
                     transition
 

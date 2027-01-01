@@ -28,6 +28,10 @@ export default function Navbar({ onPerfilClick }) {
       // Activo en '/' o en '/mapa' (con o sin query)
       return location.pathname === "/" || (location.pathname === "/mapa");
     }
+    // El pasaporte se abre desde el perfil
+    if (tab.name === "Perfil" && location.pathname === "/pasaporte") {
+      return true;
+    }
     return tab.route !== "/"
       ? location.pathname.startsWith(tab.route)
       : location.pathname === "/";

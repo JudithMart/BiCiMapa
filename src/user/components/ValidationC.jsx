@@ -19,13 +19,13 @@ function ValidationC({
   // Evita registrar dos veces mientras se valida o se muestra el resultado
   const validandoRef = useRef(false);
 
-  const mostrarMensaje = (msg, tipo = "success") => {
+  const mostrarMensaje = (msg, tipo = "success", destino = "/perfil") => {
     setMensaje(msg);
     setTipoMensaje(tipo);
     if (tipo === "success") {
       setTimeout(() => {
         setMensaje("");
-        navigate("/perfil");
+        navigate(destino);
       }, 1800);
     } else {
       setTimeout(() => {
@@ -52,7 +52,12 @@ function ValidationC({
     setRevisando(false);
 
     if (response.success) {
-      mostrarMensaje("¡Visita registrada exitosamente!", "success");
+      // Si ganó un sello, lo ve en su pasaporte
+      if (response.sellos?.length > 0) {
+        mostrarMensaje("¡Ganaste un sello!", "success", "/pasaporte");
+      } else {
+        mostrarMensaje("¡Visita registrada exitosamente!", "success");
+      }
     } else {
       mostrarMensaje(response.message || "Error al registrar visita", "error");
     }

@@ -14,6 +14,7 @@ import { useState } from "react";
 import { useAuth } from "./context/AuthContext";
 import Validation from "./user/pages/Validation";
 import Favorites from "./user/pages/Favorites";
+import Passport from "./user/pages/Passport";
 import ProtectedRoute from "./user/components/ProtectedRoute";
 import ActivePremiumRoute from "./user/components/ActivePremiumRoute";
 import DialogHost from "./shared/components/DialogHost";
@@ -31,6 +32,7 @@ import AdminBicitasRoutesPage from "./admin/pages/AdminBicitasRoutesPage";
 import AdminChallengePage from "./admin/pages/AdminChallengePage";
 import AdminExperiencePage from "./admin/pages/AdminExperiencePage";
 import AdminPlanPage from "./admin/pages/AdminPlanPage";
+import AdminPassportPage from "./admin/pages/AdminPassportPage";
 import AdminFeaturesPage from "./admin/pages/AdminFeaturesPage";
 
 function App() {
@@ -102,6 +104,16 @@ function App() {
                 <ProtectedRoute>
                   <ActivePremiumRoute>
                     <Favorites />
+                  </ActivePremiumRoute>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/pasaporte"
+              element={
+                <ProtectedRoute>
+                  <ActivePremiumRoute>
+                    <Passport onLoginClick={handleShowLogin} />
                   </ActivePremiumRoute>
                 </ProtectedRoute>
               }
@@ -193,6 +205,10 @@ function App() {
               <Route
                 path="/bicitas_historicas_manager/bicitas/planes"
                 element={<AdminPlanPage />}
+              />
+              <Route
+                path="/bicitas_historicas_manager/bicitas/pasaporte"
+                element={<AdminPassportPage />}
               />
                <Route
                 path="/bicitas_historicas_manager/bicitas/novedades"

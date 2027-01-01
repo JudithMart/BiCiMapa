@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 
 import { MdDirectionsBike } from "react-icons/md";
-import { LuFlag, LuMapPinCheck, LuSearch } from "react-icons/lu";
+import { LuFlag, LuMapPinCheck, LuSearch, LuStamp } from "react-icons/lu";
 import { TbLock } from "react-icons/tb";
 import { ChevronDown, ChevronRight, Ticket } from "lucide-react";
 import SwipeSheet from "../../shared/components/SwipeSheet";
@@ -9,6 +9,7 @@ import ActionTile from "./ActionTile";
 import ChallengeInfo from "./ChallengeInfo";
 import ExperienceTag from "./ExperienceTag";
 import PlaceListItem from "./map/PlaceListItem";
+import PassportInfo from "./passport/PassportInfo";
 import PromotionBox from "./PromotionBox";
 import { cardBackground } from "../../config/cardStyles";
 import { useNavigate } from "react-router-dom";
@@ -18,7 +19,8 @@ import { CiShare2 } from "react-icons/ci";
 import { showMessage } from "../../lib/dialogs";
 
 // Tarjeta de un lugar. Al deslizarla hacia arriba muestra la descripción,
-// la pista, las experiencias, el reto del mes y el siguiente lugar
+// la pista, las experiencias, el reto, el pasaporte y el siguiente lugar.
+// stamps: pasaportes vigentes donde participa, ver getPlaceStamps
 function Card({
   image,
   title,
@@ -32,6 +34,8 @@ function Card({
   promociones = [],
   reto,
   onOpenChallenge,
+  stamps = [],
+  accionSello,
   onRegisterVisit,
   onRouteClick,
   minutes,
@@ -128,11 +132,13 @@ function Card({
     descripcion ||
     pista ||
     reto ||
+    stamps.length ||
     nextPlace ||
     experiencias.length ||
     otrasPromociones.length
   );
   const mostrarPromociones = es_convenio && !esBaño && !esCiclopuerto;
+  const selloObtenido = stamps.every(({ obtenido }) => obtenido);
   const puedeVerPromociones = es_premium && id_usuario;
 
   // Despliega la tarjeta o la regresa a su tamaño, desde el inicio del texto
@@ -209,17 +215,34 @@ function Card({
             {km && ` · A ${km} km`}
           </p>
 
-          {/* RETO DEL MES */}
-          {reto && (
-            <button
-              type="button"
-              onClick={onOpenChallenge}
-              className="self-start flex items-center gap-1.5 max-w-full mt-2 px-3 py-1.5 rounded-full bg-[#F3D9A7]/50 text-texto text-xs font-medium"
-            >
-              <LuFlag className="shrink-0" />
-              <span className="truncate">Parte del reto: {reto.nombre}</span>
-              <ChevronRight className="w-3.5 h-3.5 shrink-0" />
-            </button>
+          {/* RETO DEL MES Y SELLO DEL PASAPORTE */}
+          {(reto || stamps.length > 0) && (
+            <div className="flex flex-wrap gap-2 mt-2">
+              {reto && (
+                <button
+                  type="button"
+                  onClick={onOpenChallenge}
+                  className="flex items-center gap-1.5 max-w-full px-3 py-1.5 rounded-full bg-[#F3D9A7]/50 text-texto text-xs font-medium"
+                >
+                  <LuFlag className="shrink-0" />
+                  <span className="truncate">
+                    Parte del reto: {reto.nombre}
+                  </span>
+                  <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+                </button>
+              )}
+              {stamps.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => navigate("/pasaporte")}
+                  className="flex items-center gap-1.5 max-w-full px-3 py-1.5 rounded-full bg-white/80 border border-texto/20 text-texto text-xs font-medium"
+                >
+                  <LuStamp className="shrink-0 text-primary" />
+                  {selloObtenido ? "Sello obtenido" : "Sello disponible"}
+                  <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+                </button>
+              )}
+            </div>
           )}
 
           {/* ACCIONES */}
@@ -328,6 +351,14 @@ function Card({
                   idLugar={id_lugar}
                   isLoggedIn={!!id_usuario}
                   onOpen={onOpenChallenge}
+                />
+              )}
+
+              {stamps.length > 0 && (
+                <PassportInfo
+                  stamps={stamps}
+                  accionSello={accionSello}
+                  onOpen={() => navigate("/pasaporte")}
                 />
               )}
 

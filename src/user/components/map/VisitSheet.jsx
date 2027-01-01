@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { LuCheck, LuMapPin } from "react-icons/lu";
 import { registrarVisitaPregunta } from "../../../services/visita.service";
+import EarnedStamp from "../passport/EarnedStamp";
 import ChallengeProgress from "../ChallengeProgress";
 import SheetOverlay from "./SheetOverlay";
 
@@ -13,25 +14,27 @@ function VisitSheet({
   reto,
   onRegistered,
   onOpenChallenge,
+  onOpenPassport,
   onClose,
 }) {
   const [answer, setAnswer] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
-  const [isRegistered, setIsRegistered] = useState(false);
+  // Lo que dio la visita: { sellos, recompensas }. Es null hasta registrarla
+  const [earned, setEarned] = useState(null);
 
   const handleSubmit = async () => {
     setIsSending(true);
     setErrorMessage("");
 
-    const { success, message } = await registrarVisitaPregunta({
+    const { success, message, sellos, recompensas } = await registrarVisitaPregunta({
       idLugar: place.id,
       respuesta: answer,
     });
 
     if (success) {
       await onRegistered();
-      setIsRegistered(true);
+      setEarned({ sellos: sellos || [], recompensas: recompensas || [] });
     } else {
       setErrorMessage(message);
     }
@@ -39,7 +42,7 @@ function VisitSheet({
     setIsSending(false);
   };
 
-  if (isRegistered) {
+  if (earned) {
     return (
       <SheetOverlay title="¡Visita registrada!" onClose={onClose}>
         <div className="px-5 pb-4">
@@ -47,6 +50,10 @@ function VisitSheet({
             <LuCheck className="text-xl shrink-0" />
             Guardamos tu visita a {place.nombre}.
           </p>
+
+          {earned.sellos.length > 0 && (
+            <EarnedStamp {...earned} onOpenPassport={onOpenPassport} />
+          )}
 
           {reto && (
             <div className="mt-4">

@@ -163,6 +163,11 @@ select id, '¿De qué color es la bici pintada en la pared?', array['Roja', 'Azu
 from public.lugar
 where slug in ('cafe-segundo', 'cafe-de-prueba');
 
+insert into public.pregunta_lugar (id_lugar, pregunta, opciones, respuesta)
+select id, '¿Qué se ve desde el mirador?', array['El acueducto', 'La playa', 'Un volcán'], 'El acueducto'
+from public.lugar
+where slug = 'mirador-de-prueba';
+
 -- ---------------------------------------------------------------- Planes
 
 -- Participan todos menos baños, ciclopuertos y hoteles
@@ -174,3 +179,45 @@ where lugar.id_tipo not in (2, 4, 6);
 
 update public.lugar set minutos_visita = 45 where slug = 'comida-de-prueba';
 update public.lugar set minutos_visita = 15 where slug = 'mirador-de-prueba';
+
+-- ---------------------------------------------------------------- Pasaporte
+
+with nuevo as (
+  insert into public.pasaporte (nombre, descripcion, fecha_inicio, fecha_fin, orden)
+  values ('Pasaporte de prueba', 'Visita los lugares, junta sus sellos y gana recompensas.',
+          date '2026-12-01', date '2027-12-31', 1)
+  returning id
+), colecciones as (
+  insert into public.coleccion
+    (id_pasaporte, id_experiencia, nombre, orden, recompensa, recompensa_detalle, recompensa_se_entrega)
+  select nuevo.id, experiencia.id, datos.nombre, datos.orden,
+         datos.recompensa, datos.detalle, datos.se_entrega
+  from nuevo
+  cross join (values
+    ('Ruta del café', 'morelia-a-mordidas', 1, 'Café de cortesía', 'Muestra esta pantalla en BiCitas.', true),
+    ('Miradas de Morelia', 'photo-local', 2, 'Insignia Fotógrafo local', '¡Ya conoces las mejores vistas!', false)
+  ) as datos (nombre, experiencia, orden, recompensa, detalle, se_entrega)
+  join public.experiencia on experiencia.slug = datos.experiencia
+  returning id, nombre
+), logros as (
+  insert into public.logro
+    (id_pasaporte, nombre, descripcion, tipo, cantidad, orden, recompensa, recompensa_detalle, recompensa_se_entrega)
+  select nuevo.id, datos.nombre, datos.descripcion, datos.tipo, datos.cantidad, datos.orden,
+         datos.recompensa, datos.detalle, datos.se_entrega
+  from nuevo
+  cross join (values
+    ('Primeros pedales', 'Consigue tus primeros 2 sellos.', 'sellos', 2, 1, null, null, false),
+    ('Explorador completo', 'Termina todo el pasaporte.', 'completo', null::integer, 2,
+     'Una hora de bici gratis', 'Muestra esta pantalla en BiCitas.', true)
+  ) as datos (nombre, descripcion, tipo, cantidad, orden, recompensa, detalle, se_entrega)
+)
+insert into public.coleccion_lugar (id_coleccion, id_lugar)
+select colecciones.id, lugar.id
+from (values
+  ('Ruta del café', 'cafe-de-prueba'),
+  ('Ruta del café', 'cafe-segundo'),
+  ('Miradas de Morelia', 'cafe-de-prueba'),
+  ('Miradas de Morelia', 'mirador-de-prueba')
+) as datos (coleccion, lugar)
+join colecciones on colecciones.nombre = datos.coleccion
+join public.lugar on lugar.slug = datos.lugar;
