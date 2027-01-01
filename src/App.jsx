@@ -15,6 +15,7 @@ import { useAuth } from "./context/AuthContext";
 import Validation from "./user/pages/Validation";
 import Favorites from "./user/pages/Favorites";
 import Passport from "./user/pages/Passport";
+import LegalDocument from "./user/pages/LegalDocument";
 import ProtectedRoute from "./user/components/ProtectedRoute";
 import ActivePremiumRoute from "./user/components/ActivePremiumRoute";
 import DialogHost from "./shared/components/DialogHost";
@@ -34,6 +35,7 @@ import AdminExperiencePage from "./admin/pages/AdminExperiencePage";
 import AdminPlanPage from "./admin/pages/AdminPlanPage";
 import AdminPassportPage from "./admin/pages/AdminPassportPage";
 import AdminFeaturesPage from "./admin/pages/AdminFeaturesPage";
+import AdminLegalPage from "./admin/pages/AdminLegalPage";
 
 function App() {
   const [showLogin, setShowLogin] = useState(false);
@@ -76,7 +78,10 @@ function App() {
               path="/"
               element={
                 <ProtectedRoute>
-                  <MapView onLoginClick={handleShowLogin} />
+                  <MapView
+                    onLoginClick={handleShowLogin}
+                    onRegisterClick={handleShowRegister}
+                  />
                 </ProtectedRoute>
               }
             />
@@ -84,7 +89,10 @@ function App() {
               path="/mapa"
               element={
                 <ProtectedRoute>
-                  <MapView onLoginClick={handleShowLogin} />
+                  <MapView
+                    onLoginClick={handleShowLogin}
+                    onRegisterClick={handleShowRegister}
+                  />
                 </ProtectedRoute>
               }
             />
@@ -102,9 +110,7 @@ function App() {
               path="/guardados"
               element={
                 <ProtectedRoute>
-                  <ActivePremiumRoute>
-                    <Favorites />
-                  </ActivePremiumRoute>
+                  <Favorites />
                 </ProtectedRoute>
               }
             />
@@ -154,6 +160,14 @@ function App() {
                   </ActivePremiumRoute>
                 </ProtectedRoute>
               }
+            />
+            <Route
+              path="/privacidad"
+              element={<LegalDocument key="privacidad" slug="privacidad" />}
+            />
+            <Route
+              path="/terminos"
+              element={<LegalDocument key="terminos" slug="terminos" />}
             />
             <Route path="*" element={<NotFound />} />
             <Route
@@ -214,7 +228,10 @@ function App() {
                 path="/bicitas_historicas_manager/bicitas/novedades"
                 element={<AdminFeaturesPage />}
               />
-
+              <Route
+                path="/bicitas_historicas_manager/bicitas/legales"
+                element={<AdminLegalPage />}
+              />
 
             </Route>
 

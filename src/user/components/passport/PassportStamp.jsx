@@ -23,7 +23,7 @@ function PassportStamp({ lugar, onOpen }) {
             <img
               src={imagen_url || "/Tipos/sinTipo/lugarMorelia.jpg"}
               alt=""
-              className="w-16 h-16 min-[360px]:w-[4.5rem] min-[360px]:h-[4.5rem] object-cover rounded-full border-4 border-[#F3D9A7] outline outline-1 outline-offset-2 outline-[#F3D9A7] -rotate-6"
+              className="w-16 h-16 min-[360px]:w-[4.5rem] min-[360px]:h-[4.5rem] object-cover rounded-full border-4 border-[#F6B4B7] outline outline-1 outline-offset-2 outline-[#F6B4B7] -rotate-6"
             />
             <span className="absolute -bottom-1 -right-1 flex items-center justify-center w-6 h-6 rounded-full bg-primary text-white text-xs border-2 border-white">
               <LuCheck />

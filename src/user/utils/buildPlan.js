@@ -1,4 +1,5 @@
 // src/user/utils/buildPlan.js
+import { DEFAULT_TRAVEL_MODE } from "../../config/travelModes";
 import { estimateRouteInfo } from "../components/map/utils/estimateRouteInfo";
 
 export const MAXIMO_PARADAS = 6;
@@ -7,15 +8,20 @@ const VENTAJA_INTERES_NUEVO = 10;
 
 const getCoords = ({ longitud, latitud }) => [longitud, latitud];
 
-// Parada con lo que toma llegar en bici desde el punto anterior y visitarla
-const createStop = (origin, place) => {
-  const { minutes, km } = estimateRouteInfo(origin, getCoords(place));
+// Parada con lo que toma llegar en bici o a pie desde el punto anterior y visitarla
+const createStop = (origin, place, travelMode) => {
+  const { minutes, km } = estimateRouteInfo(
+    origin,
+    getCoords(place),
+    travelMode,
+  );
 
   return { place, travelMinutes: minutes, km: Number(km) };
 };
 
-const summarize = (stops) => ({
+const summarize = (stops, travelMode) => ({
   stops,
+  travelMode,
   totalMinutes: stops.reduce(
     (total, { place, travelMinutes }) =>
       total + travelMinutes + place.minutos_visita,
@@ -39,13 +45,14 @@ export const getPlanPlaces = (plan, places, experiencias, esPremium) =>
 // Arma un recorrido que cabe en el tiempo disponible: desde cada punto sigue al
 // lugar más cercano, con preferencia por los intereses que faltan. No consulta
 // a Mapbox. variant cambia el primer lugar, para ofrecer otra opción.
-// maxStops limita las paradas. Devuelve { stops, totalMinutes, totalKm }; sin
-// paradas si nada alcanza
+// maxStops limita las paradas. Devuelve { stops, travelMode, totalMinutes,
+// totalKm }; sin paradas si nada alcanza
 export const buildPlan = ({
   places,
   interests,
   minutes,
   start,
+  travelMode = DEFAULT_TRAVEL_MODE,
   variant = 0,
   maxStops = MAXIMO_PARADAS,
 }) => {
@@ -70,7 +77,7 @@ export const buildPlan = ({
         : 0);
 
     const options = pending
-      .map((place) => createStop(origin, place))
+      .map((place) => createStop(origin, place, travelMode))
       .filter(
         ({ place, travelMinutes }) =>
           travelMinutes + place.minutos_visita <= remaining,
@@ -88,20 +95,26 @@ export const buildPlan = ({
     remaining -= stop.travelMinutes + stop.place.minutos_visita;
   }
 
-  return summarize(stops);
+  return summarize(stops, travelMode);
 };
 
 // Elige un lugar al azar. Prefiere los que la persona no ha visitado y evita
 // repetir el anterior
-export const pickSurprise = ({ places, start, visitedIds, previousId }) => {
+export const pickSurprise = ({
+  places,
+  start,
+  travelMode,
+  visitedIds,
+  previousId,
+}) => {
   const others = places.filter(({ id }) => id !== previousId);
   const available = others.length ? others : places;
   const unvisited = available.filter(({ id }) => !visitedIds.includes(id));
   const options = unvisited.length ? unvisited : available;
 
-  if (options.length === 0) return summarize([]);
+  if (options.length === 0) return summarize([], travelMode);
 
   const place = options[Math.floor(Math.random() * options.length)];
 
-  return summarize([createStop(start, place)]);
+  return summarize([createStop(start, place, travelMode)], travelMode);
 };

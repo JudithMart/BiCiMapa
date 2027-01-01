@@ -18,7 +18,7 @@ function ReactivatePremium({ vecesPremium, onGoToBicitas, children }) {
       <h2 className="mt-4 text-xl font-bold text-texto">Tu Premium terminó</h2>
       <p className="mt-2 text-sm text-texto leading-relaxed">
         Ven a <span className="text-primary font-semibold">BiCitas</span> para
-        reactivarlo y volver a usar tus retos, visitas, guardados y
+        reactivarlo y volver a usar tu pasaporte, retos, visitas y
         promociones. Tu avance sigue guardado.
       </p>
       {vecesPremium > 0 && (

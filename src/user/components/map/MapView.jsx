@@ -43,6 +43,7 @@ import { useActivePlan } from "../../hooks/useActivePlan";
 import { usePlanner } from "../../hooks/usePlanner";
 import { useNearbyVisit } from "../../hooks/useNearbyVisit";
 import { usePlaceQuestion } from "../../hooks/usePlaceQuestion";
+import { useTravelMode } from "../../hooks/useTravelMode";
 import { useRouteTracking } from "./hooks/useRouteTracking";
 import { useMapInitialization } from "./hooks/useMapInitialization";
 import { useUserLocation } from "./hooks/useUserLocation.jsx";
@@ -67,12 +68,17 @@ import ProgressWidget from "../Route/ProgressWidget";
 import RouteProgressWidget from "../Route/RouteProgressWidget.jsx";
 import { allende } from "../../../config/bicitasLocation";
 import { askConfirmation, showMessage } from "../../../lib/dialogs";
+import { getPendingVisitCode } from "../../../lib/visitaPendiente";
+import { travelModes } from "../../../config/travelModes";
 
 
-function MapView({ onLoginClick }) {
+function MapView({ onLoginClick, onRegisterClick }) {
   const location = useLocation();
   const navigate = useNavigate();
   const { userData } = useAuth();
+  const esPremium = !!userData?.es_premium;
+  // Ir en bici o a pie, para los tiempos y las rutas a un lugar
+  const [travelMode, setTravelMode] = useTravelMode();
   const mapRef = useRef(null);
   const mapContainerRef = useRef(null);
   const [places, setPlaces] = useState([]);
@@ -89,8 +95,8 @@ function MapView({ onLoginClick }) {
   const experiencias = useExperiencias();
 
   const filters = useMemo(
-    () => buildMapFilters(places, experiencias),
-    [places, experiencias],
+    () => buildMapFilters(places, experiencias, esPremium),
+    [places, experiencias, esPremium],
   );
 
   const visiblePlaces = useMemo(() => {
@@ -150,8 +156,9 @@ function MapView({ onLoginClick }) {
     places,
     experiencias,
     visitas,
-    esPremium: !!userData?.es_premium,
+    esPremium,
     start: userLocation ?? [allende.lng, allende.lat],
+    travelMode,
   });
   const { activePlan, isFinished, startPlan, completeStop, endPlan } =
     useActivePlan();
@@ -366,9 +373,15 @@ function MapView({ onLoginClick }) {
   };
 
   // Abre la pregunta de un lugar para registrar la visita
-  const handleRegisterVisit = (place, question) => {
-    if (!userData?.id) {
-      onLoginClick();
+  // Sin cuenta se puede registrar una; para las demás hay que crearla
+  const handleRegisterVisit = async (place, question) => {
+    if (!userData?.id && getPendingVisitCode()) {
+      const quiereCuenta = await askConfirmation(
+        "Ya tienes una visita guardada. Crea tu cuenta para conservarla y registrar más.",
+        { confirmLabel: "Crear mi cuenta", cancelLabel: "Ahora no" },
+      );
+
+      if (quiereCuenta) onRegisterClick();
       return;
     }
 
@@ -378,7 +391,7 @@ function MapView({ onLoginClick }) {
     setArrivedPlace(null);
   };
 
-  const handleDrawRoute = async (place) => {
+  const handleDrawRoute = async (place, mode = travelMode) => {
     if (!userLocationRef.current || !mapRef.current) {
       await showMessage("Ubicación no disponible");
       return;
@@ -390,7 +403,7 @@ function MapView({ onLoginClick }) {
     // cerrar modal de novedades si está abierto
     setShowNovedad(false);
 
-    const dibujada = await drawPlaceRoute(place);
+    const dibujada = await drawPlaceRoute(place, mode);
 
     if (!dibujada) {
       setDestinoId(null);
@@ -422,7 +435,7 @@ function MapView({ onLoginClick }) {
   };
 
   // Empieza a seguir un plan y traza el camino a su primera parada
-  const handleStartPlan = async (plan, stops) => {
+  const handleStartPlan = async (plan, { stops, travelMode: planMode }) => {
     if (bicitasProgress) {
       await showMessage(
         "Termina o cancela tu ruta BiCitas antes de empezar un plan.",
@@ -437,7 +450,8 @@ function MapView({ onLoginClick }) {
       plan.nombre,
       stops.map(({ place }) => place.id),
     );
-    handleDrawRoute(stops[0].place);
+    setTravelMode(planMode);
+    handleDrawRoute(stops[0].place, planMode);
   };
 
   const handleGoToStop = (place) => {
@@ -551,14 +565,24 @@ function MapView({ onLoginClick }) {
 
   //------------
   // Tiempo y distancia aproximados hacia el lugar seleccionado
-  const routeInfo = useMemo(
-    () =>
-      estimateRouteInfo(
-        userLocation,
-        selectedPlace && [selectedPlace.longitud, selectedPlace.latitud],
+  const routeInfo = useMemo(() => {
+    const destino = selectedPlace && [
+      selectedPlace.longitud,
+      selectedPlace.latitud,
+    ];
+    const estimates = Object.keys(travelModes).map((mode) => [
+      mode,
+      estimateRouteInfo(userLocation, destino, mode),
+    ]);
+
+    return {
+      km: estimates[0][1].km,
+      // Minutos en cada forma de moverse: { bici, pie }
+      minutes: Object.fromEntries(
+        estimates.map(([mode, { minutes }]) => [mode, minutes]),
       ),
-    [userLocation, selectedPlace],
-  );
+    };
+  }, [userLocation, selectedPlace]);
 
   //------------
 
@@ -712,7 +736,11 @@ function MapView({ onLoginClick }) {
 
   //------------
 
+  // Se vuelven a pedir si cambia la sesión o el Premium, porque la base solo
+  // entrega los lugares Premium a quien lo tiene activo
   useEffect(() => {
+    let isCurrent = true;
+
     const fetchPlaces = async () => {
       const { places, error } = await getPlaces();
 
@@ -721,11 +749,15 @@ function MapView({ onLoginClick }) {
         return;
       }
 
-      setPlaces(places);
+      if (isCurrent) setPlaces(places);
     };
 
     fetchPlaces();
-  }, []);
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [userData?.id, esPremium]);
 
   //------------
   //Buscador
@@ -901,6 +933,8 @@ function MapView({ onLoginClick }) {
         <NearbyPlaces
           places={visiblePlaces}
           userLocation={userLocation}
+          travelMode={travelMode}
+          onTravelModeChange={setTravelMode}
           onSelectPlace={handleOpenPlace}
           onClose={() => setShowNearby(false)}
         />
@@ -911,7 +945,7 @@ function MapView({ onLoginClick }) {
         <PlacesSheet
           title={`${clusterPlaces.length} lugares`}
           subtitle={placeTypes[clusterPlaces[0].id_tipo]?.label}
-          items={sortByDistance(clusterPlaces, userLocation)}
+          items={sortByDistance(clusterPlaces, userLocation, travelMode)}
           onSelectPlace={handleOpenPlace}
           onClose={() => setClusterPlaces(null)}
         />
@@ -923,6 +957,7 @@ function MapView({ onLoginClick }) {
           <ActivePlanSheet
             plan={activePlan}
             stops={planStops}
+            travelMode={travelMode}
             onSelectPlace={handleOpenPlace}
             onGoToStop={handleGoToStop}
             onSkip={handleSkipStop}
@@ -933,6 +968,8 @@ function MapView({ onLoginClick }) {
           <PlansSheet
             planner={planner}
             startsAtBicitas={!userLocation}
+            travelMode={travelMode}
+            onTravelModeChange={setTravelMode}
             onSelectPlace={handleOpenPlace}
             onStart={handleStartPlan}
             onClose={() => setShowPlans(false)}
@@ -961,6 +998,15 @@ function MapView({ onLoginClick }) {
           reto={
             reto?.lugarIds.includes(visitToRegister.place.id) ? reto : null
           }
+          isLoggedIn={!!userData?.id}
+          onLoginClick={() => {
+            setVisitToRegister(null);
+            onLoginClick();
+          }}
+          onRegisterClick={() => {
+            setVisitToRegister(null);
+            onRegisterClick();
+          }}
           onRegistered={() =>
             Promise.all([refreshChallenge(), refreshStamps()])
           }
@@ -1077,10 +1123,11 @@ function MapView({ onLoginClick }) {
                   placeQuestion &&
                   (() => handleRegisterVisit(selectedPlace, placeQuestion))
                 }
-                onPremiumExpired={premiumVencido ? openReactivation : undefined}
                 onClose={() => setSelectedPlace(null)}
                 onRouteClick={() => handleDrawRoute(selectedPlace)}
                 minutes={routeInfo.minutes}
+                travelMode={travelMode}
+                onTravelModeChange={setTravelMode}
                 km={routeInfo.km}
                 es_premium={userData?.es_premium}
                 id_usuario={userData?.id}

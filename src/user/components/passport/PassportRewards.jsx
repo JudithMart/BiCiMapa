@@ -18,7 +18,7 @@ function PassportRewards({ recompensas }) {
         <article
           key={item.id}
           className={`flex gap-3 p-4 rounded-xl shadow-md ${
-            item.fecha_entregada ? "bg-white/80" : "bg-[#FBF1DD]"
+            item.fecha_entregada ? "bg-white/80" : "bg-white"
           }`}
         >
           <span className="flex items-center justify-center w-10 h-10 rounded-full shrink-0 text-lg bg-[#F3D9A7] text-texto">

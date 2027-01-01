@@ -9,6 +9,7 @@ import {
   getVecesPremium,
   validatePremiumStatus,
 } from "../services/user_premium.service";
+import { recoverPendingVisit } from "../lib/recuperarVisita";
 import { supabase } from "../lib/supabase";
 
 const AuthContext = createContext();
@@ -49,6 +50,9 @@ export const AuthProvider = ({ children }) => {
         validatePremiumStatus(data),
         getVecesPremium(user.id),
       ]);
+
+      // Antes de mostrar sus datos, para que ya incluyan la visita
+      if (data) await recoverPendingVisit(user);
 
       // ACTUALIZAR userData
       setUserData({

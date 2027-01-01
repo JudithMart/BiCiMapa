@@ -13,6 +13,7 @@ export const getPasaportes = async () => {
         *,
         experiencia (slug, nombre),
         coleccion_lugar (
+          id_lugar,
           lugar (id, nombre, slug, imagen_url, activo, visible_mapa)
         )
       ),

@@ -13,7 +13,7 @@ function PlanOption({ icon, title, description, onClick }) {
       onClick={onClick}
       className="flex items-center gap-3 w-full min-h-16 px-4 py-3 rounded-xl bg-white border border-texto/20 text-left"
     >
-      <span className="flex items-center justify-center w-10 h-10 rounded-full shrink-0 bg-[#F3D9A7]/60 text-texto text-xl">
+      <span className="flex items-center justify-center w-10 h-10 rounded-full shrink-0 bg-[#F6B4B7]/30 text-primary text-xl">
         <Icon />
       </span>
       <span className="flex-1 min-w-0">

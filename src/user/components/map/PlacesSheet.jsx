@@ -1,9 +1,11 @@
 // src/user/components/map/PlacesSheet.jsx
+import { formatMinutes } from "../../../lib/tiempo";
 import PlaceListItem from "./PlaceListItem";
 import SheetOverlay from "./SheetOverlay";
 
 // Lista de lugares que se abre sobre el mapa.
-// items: [{ place, minutes, km }], ver sortByDistance
+// items: [{ place, minutes, km }], ver sortByDistance.
+// children: contenido opcional arriba de la lista
 function PlacesSheet({
   title,
   subtitle,
@@ -11,14 +13,17 @@ function PlacesSheet({
   emptyMessage,
   onSelectPlace,
   onClose,
+  children,
 }) {
   return (
     <SheetOverlay title={title} subtitle={subtitle} onClose={onClose}>
+      {children}
+
       {items.map(({ place, minutes, km }) => (
         <PlaceListItem
           key={place.id}
           place={place}
-          detail={minutes && `${minutes} min | ${km} km`}
+          detail={minutes && `${formatMinutes(minutes)} | ${km} km`}
           onClick={() => onSelectPlace(place)}
         />
       ))}

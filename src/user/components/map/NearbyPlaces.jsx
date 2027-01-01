@@ -1,24 +1,35 @@
 // src/user/components/map/NearbyPlaces.jsx
 import { useMemo } from "react";
+import TravelModeSelector from "../TravelModeSelector";
 import PlacesSheet from "./PlacesSheet";
 import { sortByDistance } from "./utils/sortByDistance";
 
 const MAXIMO_LUGARES = 10;
 
-// Lista "Cerca de ti" con el tiempo y la distancia aproximados en bici
-function NearbyPlaces({ places, userLocation, onSelectPlace, onClose }) {
+// Lista "Cerca de ti" con el tiempo y la distancia aproximados, en bici o a pie
+function NearbyPlaces({
+  places,
+  userLocation,
+  travelMode,
+  onTravelModeChange,
+  onSelectPlace,
+  onClose,
+}) {
   const nearestPlaces = useMemo(
     () =>
       userLocation
-        ? sortByDistance(places, userLocation).slice(0, MAXIMO_LUGARES)
+        ? sortByDistance(places, userLocation, travelMode).slice(
+            0,
+            MAXIMO_LUGARES,
+          )
         : [],
-    [places, userLocation],
+    [places, userLocation, travelMode],
   );
 
   return (
     <PlacesSheet
       title="Cerca de ti"
-      subtitle="Tiempos aproximados en bici"
+      subtitle="Tiempos aproximados"
       items={nearestPlaces}
       emptyMessage={
         userLocation
@@ -27,7 +38,16 @@ function NearbyPlaces({ places, userLocation, onSelectPlace, onClose }) {
       }
       onSelectPlace={onSelectPlace}
       onClose={onClose}
-    />
+    >
+      {userLocation && (
+        <div className="px-5 pb-2">
+          <TravelModeSelector
+            value={travelMode}
+            onChange={onTravelModeChange}
+          />
+        </div>
+      )}
+    </PlacesSheet>
   );
 }
 

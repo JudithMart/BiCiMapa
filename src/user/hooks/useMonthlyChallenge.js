@@ -37,6 +37,8 @@ export const useMonthlyChallenge = (userData) => {
       setRetoActivo({
         ...data,
         lugarIds: lugares.map((item) => item.id_lugar),
+        // La base no entrega los lugares que son solo para Premium
+        lugaresPremium: lugares.filter(({ lugar }) => !lugar).length,
       });
     };
 

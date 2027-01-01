@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
 
-import { MdDirectionsBike } from "react-icons/md";
 import { LuFlag, LuMapPinCheck, LuSearch, LuStamp } from "react-icons/lu";
 import { TbLock } from "react-icons/tb";
 import { ChevronDown, ChevronRight, Ticket } from "lucide-react";
@@ -11,7 +10,9 @@ import ExperienceTag from "./ExperienceTag";
 import PlaceListItem from "./map/PlaceListItem";
 import PassportInfo from "./passport/PassportInfo";
 import PromotionBox from "./PromotionBox";
-import { cardBackground } from "../../config/cardStyles";
+import TravelModeSelector from "./TravelModeSelector";
+import { cardBackground, sandButtonClass } from "../../config/cardStyles";
+import { travelModes } from "../../config/travelModes";
 import { useNavigate } from "react-router-dom";
 import { FaHeart } from "react-icons/fa6";
 import { addFavorito, removeFavorito } from "../../services/lugar.service";
@@ -20,6 +21,7 @@ import { showMessage } from "../../lib/dialogs";
 
 // Tarjeta de un lugar. Al deslizarla hacia arriba muestra la descripción,
 // la pista, las experiencias, el reto, el pasaporte y el siguiente lugar.
+// minutes: { bici, pie }, tiempo aproximado para llegar.
 // stamps: pasaportes vigentes donde participa, ver getPlaceStamps
 function Card({
   image,
@@ -39,6 +41,8 @@ function Card({
   onRegisterVisit,
   onRouteClick,
   minutes,
+  travelMode,
+  onTravelModeChange,
   km,
   es_premium,
   id_lugar,
@@ -47,7 +51,6 @@ function Card({
   slug,
   es_convenio,
   onClose,
-  onPremiumExpired,
 }) {
   const [showLoginMsg, setShowLoginMsg] = useState(false);
   const navigate = useNavigate();
@@ -65,12 +68,6 @@ function Card({
   // Función para agregar/quitar favorito
 
   const handleFavorite = async () => {
-    // Con el Premium terminado, guardar lugares también se bloquea
-    if (onPremiumExpired) {
-      onPremiumExpired();
-      return;
-    }
-
     if (!id_usuario) {
       setShowLoginMsg(true);
       setTimeout(() => setShowLoginMsg(false), 2000);
@@ -140,6 +137,7 @@ function Card({
   const mostrarPromociones = es_convenio && !esBaño && !esCiclopuerto;
   const selloObtenido = stamps.every(({ obtenido }) => obtenido);
   const puedeVerPromociones = es_premium && id_usuario;
+  const { label: travelLabel, icon: TravelIcon } = travelModes[travelMode];
 
   // Despliega la tarjeta o la regresa a su tamaño, desde el inicio del texto
   const toggleExpanded = () => {
@@ -163,7 +161,7 @@ function Card({
           <img
             src={imagenMostrar}
             alt={title}
-            className="w-full h-[clamp(7rem,21dvh,11rem)] md:h-64 object-cover"
+            className="w-full h-[clamp(5.5rem,17dvh,11rem)] md:h-64 object-cover"
           />
 
           {/* Icono de compartir */}
@@ -222,9 +220,9 @@ function Card({
                 <button
                   type="button"
                   onClick={onOpenChallenge}
-                  className="flex items-center gap-1.5 max-w-full px-3 py-1.5 rounded-full bg-[#F3D9A7]/50 text-texto text-xs font-medium"
+                  className="flex items-center gap-1.5 max-w-full px-3 py-1.5 rounded-full bg-white/80 border border-texto/20 text-texto text-xs font-medium"
                 >
-                  <LuFlag className="shrink-0" />
+                  <LuFlag className="shrink-0 text-primary" />
                   <span className="truncate">
                     Parte del reto: {reto.nombre}
                   </span>
@@ -245,16 +243,22 @@ function Card({
             </div>
           )}
 
+          {/* CÓMO LLEGAR */}
+          <div className="mt-3">
+            <TravelModeSelector
+              value={travelMode}
+              onChange={onTravelModeChange}
+              minutes={minutes}
+            />
+          </div>
+
           {/* ACCIONES */}
-          <div className="flex gap-3 mt-4">
+          <div className="flex gap-2 mt-3">
             <ActionTile
               principal
-              icon={<MdDirectionsBike />}
-              detail={minutes && `${minutes} min`}
+              icon={<TravelIcon />}
               label="Llévame"
-              ariaLabel={
-                minutes ? `Llévame en bici, ${minutes} minutos` : "Llévame en bici"
-              }
+              ariaLabel={`Llévame ${travelLabel.toLowerCase()}`}
               onClick={() => onRouteClick()}
             />
 
@@ -274,15 +278,15 @@ function Card({
             <button
               type="button"
               onClick={onRegisterVisit}
-              className="flex items-center justify-center gap-2 w-full min-h-11 mt-3 px-4 py-2 rounded-xl bg-[#F3D9A7] text-texto text-sm font-medium transition-colors duration-300 hover:bg-[#F3D9A7]/70"
+              className={`flex items-center justify-center gap-2 w-full min-h-11 mt-2 px-4 py-1.5 rounded-xl text-sm font-medium ${sandButtonClass}`}
             >
-              <LuMapPinCheck className="text-lg shrink-0" />
+              <LuMapPinCheck className="text-lg shrink-0 text-primary" />
               Ya llegué, registrar mi visita
             </button>
           )}
 
           {promociones.length > 0 && (
-            <div className="mt-5">
+            <div className="mt-3">
               <PromotionBox
                 descripcion={promociones[0].descripcion}
                 es_premium={es_premium}

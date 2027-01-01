@@ -112,6 +112,9 @@ function ChallengeSheet({
           {requeridas < places.length
             ? `Visita ${requeridas} de estos ${places.length}, los que tú elijas.`
             : "Visítalos todos, en el orden que quieras."}
+          {!es_premium &&
+            reto.lugaresPremium > 0 &&
+            ` Con Premium se suman ${reto.lugaresPremium} más.`}
         </p>
 
         {places.map((place) => (

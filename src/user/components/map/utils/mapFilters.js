@@ -44,13 +44,19 @@ const createExperienceFilter = (experiencia) => ({
 });
 
 // Arma los filtros del mapa. Una experiencia aparece hasta que tiene lugares.
+// Sin Premium, las experiencias Premium van en "Más" con candado, porque la
+// base de datos no entrega sus lugares.
 // Devuelve { principales, experiencias, servicios }; las dos últimas van en "Más"
-export const buildMapFilters = (places, experiencias) => {
+export const buildMapFilters = (places, experiencias, esPremium) => {
   const placeIds = new Set(places.map((place) => place.id));
+  const isLocked = (experiencia) => experiencia.es_premium && !esPremium;
   const conLugares = experiencias.filter((experiencia) =>
-    experiencia.lugarIds.some((id) => placeIds.has(id)),
+    isLocked(experiencia)
+      ? experiencia.lugarIds.length > 0
+      : experiencia.lugarIds.some((id) => placeIds.has(id)),
   );
   const isVisible = (experiencia) =>
+    !isLocked(experiencia) &&
     experiencias.indexOf(experiencia) < EXPERIENCIAS_VISIBLES;
 
   return {

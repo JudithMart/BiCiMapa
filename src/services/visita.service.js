@@ -76,6 +76,18 @@ export const registrarVisitaPregunta = ({ idLugar, respuesta }) =>
     p_respuesta: respuesta,
   });
 
+// Visita de alguien sin cuenta. Devuelve el código para recuperarla después
+export const registrarVisitaSinCuenta = ({ idLugar, respuesta }) =>
+  registrarVisita("registrar_visita_sin_cuenta", {
+    p_id_lugar: idLugar,
+    p_respuesta: respuesta,
+  });
+
+// Pasa a la cuenta que inició sesión una visita registrada sin cuenta
+export const recuperarVisita = async (codigo) => {
+  return await supabase.rpc("recuperar_visita", { p_codigo: codigo });
+};
+
 // Visita canjeando una promoción con el código del lugar
 export const registrarVisitaPromocion = ({ token, idPromocion }) =>
   registrarVisita("registrar_visita_promocion", {

@@ -1,11 +1,14 @@
 // src/user/components/plan/PlanStops.jsx
 import { LuCheck } from "react-icons/lu";
-import { MdDirectionsBike } from "react-icons/md";
+import { travelModes } from "../../../config/travelModes";
 import { formatMinutes } from "../../../lib/tiempo";
 
 // Paradas de un plan en orden. Al tocar una se abre su tarjeta.
-// stops: [{ place, travelMinutes }], current: parada actual al seguir el plan
-function PlanStops({ stops, current = -1, onSelectPlace }) {
+// stops: [{ place, travelMinutes }], current: parada actual al seguir el plan.
+// travelMode: cómo se mueve la persona, ver travelModes
+function PlanStops({ stops, travelMode, current = -1, onSelectPlace }) {
+  const { icon: TravelIcon } = travelModes[travelMode];
+
   return (
     <ol>
       {stops.map(({ place, travelMinutes }, index) => {
@@ -16,12 +19,12 @@ function PlanStops({ stops, current = -1, onSelectPlace }) {
           <li key={place.id} className="relative flex gap-3 pb-3 last:pb-0">
             {/* Línea que une las paradas */}
             {index < stops.length - 1 && (
-              <span className="absolute left-[15px] top-[38px] -bottom-1.5 w-0.5 bg-[#F3D9A7]" />
+              <span className="absolute left-[15px] top-[38px] -bottom-1.5 w-0.5 bg-[#F6B4B7]/50" />
             )}
 
             <span
               className={`flex items-center justify-center w-8 h-8 mt-1.5 rounded-full shrink-0 text-sm font-medium ${
-                isCurrent ? "bg-primary text-white" : "bg-[#F3D9A7] text-texto"
+                isCurrent ? "bg-primary text-white" : "bg-secundary text-texto"
               }`}
             >
               {isDone ? <LuCheck aria-label="Listo" /> : index + 1}
@@ -46,7 +49,7 @@ function PlanStops({ stops, current = -1, onSelectPlace }) {
                 <span className="flex flex-wrap items-center gap-x-1.5 mt-0.5 text-xs text-gray-500">
                   {travelMinutes && (
                     <>
-                      <MdDirectionsBike className="shrink-0" />
+                      <TravelIcon className="shrink-0" />
                       <span>{formatMinutes(travelMinutes)}</span>
                       <span>·</span>
                     </>

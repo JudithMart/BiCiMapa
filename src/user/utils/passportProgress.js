@@ -3,7 +3,11 @@ import { toLocalDay } from "../../lib/fechas";
 
 // Avance de una colección. Un lugar que ya no está en el mapa solo cuenta si la
 // persona ya tenía su sello. La base aplica la misma regla en otorgar_recompensas
+// bloqueadosIds: los que son solo para Premium, que la base no entrega
 const addCollectionProgress = ({ coleccion_lugar, ...coleccion }, fechas) => {
+  const bloqueadosIds = coleccion_lugar
+    .filter(({ lugar }) => !lugar)
+    .map(({ id_lugar }) => id_lugar);
   const lugares = coleccion_lugar
     .map(({ lugar }) => lugar)
     .filter(
@@ -17,8 +21,13 @@ const addCollectionProgress = ({ coleccion_lugar, ...coleccion }, fechas) => {
   return {
     ...coleccion,
     lugares,
+    bloqueadosIds,
     obtenidos,
-    completa: lugares.length > 0 && obtenidos === lugares.length,
+    total: lugares.length + bloqueadosIds.length,
+    completa:
+      lugares.length > 0 &&
+      bloqueadosIds.length === 0 &&
+      obtenidos === lugares.length,
   };
 };
 
@@ -54,13 +63,16 @@ const addPassportProgress = (pasaporte, sellos, recompensas) => {
   );
   const colecciones = pasaporte.coleccion
     .map((coleccion) => addCollectionProgress(coleccion, fechas))
-    .filter(({ lugares }) => lugares.length > 0);
+    .filter(({ total }) => total > 0);
 
   // Un lugar puede estar en varias colecciones, pero da un solo sello
   const lugares = new Map(
     colecciones.flatMap((coleccion) =>
       coleccion.lugares.map((lugar) => [lugar.id, lugar]),
     ),
+  );
+  const bloqueadosIds = new Set(
+    colecciones.flatMap((coleccion) => coleccion.bloqueadosIds),
   );
   const obtenidos = [...lugares.values()].filter(
     ({ fecha_sello }) => fecha_sello,
@@ -72,7 +84,7 @@ const addPassportProgress = (pasaporte, sellos, recompensas) => {
     colecciones,
     lugares,
     obtenidos,
-    total: lugares.size,
+    total: lugares.size + bloqueadosIds.size,
     completo:
       colecciones.length > 0 && colecciones.every(({ completa }) => completa),
     portada:

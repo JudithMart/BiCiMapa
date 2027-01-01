@@ -1,5 +1,5 @@
 // src/user/components/plan/PlanResult.jsx
-import { MdDirectionsBike } from "react-icons/md";
+import { travelModes } from "../../../config/travelModes";
 import { formatMinutes } from "../../../lib/tiempo";
 import PlanActions from "./PlanActions";
 import PlanStops from "./PlanStops";
@@ -13,7 +13,8 @@ function PlanResult({
   onStart,
   onShowAnother,
 }) {
-  const { stops, totalMinutes, totalKm } = result;
+  const { stops, travelMode, totalMinutes, totalKm } = result;
+  const { label: travelLabel, icon: TravelIcon } = travelModes[travelMode];
 
   if (stops.length === 0) {
     return (
@@ -26,15 +27,20 @@ function PlanResult({
 
   return (
     <div className="px-5">
-      <p className="mb-3 px-4 py-2 rounded-xl bg-[#F3D9A7]/40 text-sm text-texto">
-        Unos {formatMinutes(totalMinutes)} en total · {totalKm} km en bici
+      <p className="mb-3 px-4 py-2 rounded-xl bg-secundary text-sm text-texto">
+        Unos {formatMinutes(totalMinutes)} en total · {totalKm} km{" "}
+        {travelLabel.toLowerCase()}
         {startsAtBicitas && ", saliendo de BiCitas"}
       </p>
 
-      <PlanStops stops={stops} onSelectPlace={onSelectPlace} />
+      <PlanStops
+        stops={stops}
+        travelMode={travelMode}
+        onSelectPlace={onSelectPlace}
+      />
 
       <PlanActions
-        icon={<MdDirectionsBike />}
+        icon={<TravelIcon />}
         label={isSurprise ? "Llévame" : "Empezar plan"}
         onClick={onStart}
         secondary={[{ label: "Ver otra opción", onClick: onShowAnother }]}

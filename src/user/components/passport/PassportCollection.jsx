@@ -1,4 +1,5 @@
 // src/user/components/passport/PassportCollection.jsx
+import { TbLock } from "react-icons/tb";
 import ExperienceTag from "../ExperienceTag";
 import PassportStamp from "./PassportStamp";
 import ProgressBar from "./ProgressBar";
@@ -6,8 +7,16 @@ import RewardLabel from "./RewardLabel";
 
 // Colección del pasaporte: sus sellos, el avance y lo que se gana
 function PassportCollection({ coleccion, onOpenPlace }) {
-  const { nombre, experiencia, lugares, obtenidos, completa, recompensa } =
-    coleccion;
+  const {
+    nombre,
+    experiencia,
+    lugares,
+    bloqueadosIds,
+    obtenidos,
+    total,
+    completa,
+    recompensa,
+  } = coleccion;
 
   return (
     <article className="p-4 rounded-xl bg-white/95 shadow-md">
@@ -16,7 +25,7 @@ function PassportCollection({ coleccion, onOpenPlace }) {
           {nombre}
         </h3>
         <span className="shrink-0 text-sm text-gray-500">
-          {obtenidos} de {lugares.length}
+          {obtenidos} de {total}
         </span>
       </div>
 
@@ -29,7 +38,7 @@ function PassportCollection({ coleccion, onOpenPlace }) {
       <div className="mt-3">
         <ProgressBar
           value={obtenidos}
-          total={lugares.length}
+          total={total}
           label={`Avance de ${nombre}`}
         />
       </div>
@@ -43,6 +52,15 @@ function PassportCollection({ coleccion, onOpenPlace }) {
           />
         ))}
       </div>
+
+      {bloqueadosIds.length > 0 && (
+        <p className="flex items-center gap-2 mt-4 text-sm text-gray-500">
+          <TbLock className="shrink-0" />
+          {bloqueadosIds.length === 1
+            ? "1 lugar es solo para Premium"
+            : `${bloqueadosIds.length} lugares son solo para Premium`}
+        </p>
+      )}
 
       {recompensa && (
         <RewardLabel recompensa={recompensa} isEarned={completa} />

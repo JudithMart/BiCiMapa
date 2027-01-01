@@ -14,6 +14,7 @@ export const usePlanner = ({
   visitas,
   esPremium,
   start,
+  travelMode,
 }) => {
   const [planes, setPlanes] = useState([]);
   const [step, setStep] = useState("opciones");
@@ -59,6 +60,7 @@ export const usePlanner = ({
         ? pickSurprise({
             places: item.places,
             start,
+            travelMode,
             visitedIds: (visitas || []).map(({ id_lugar }) => id_lugar),
             previousId: result?.stops[0]?.place.id,
           })
@@ -69,6 +71,7 @@ export const usePlanner = ({
             ),
             minutes: newAnswers.minutes,
             start,
+            travelMode,
             variant: newVariant,
           });
 

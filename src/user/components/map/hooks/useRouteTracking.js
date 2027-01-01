@@ -39,7 +39,7 @@ export const useRouteTracking = ({
 }) => {
   const [remainingInfo, setRemainingInfo] = useState(SIN_INFO);
 
-  // Trazo que se ve en el mapa: { route, color, lugar, esBicitas }
+  // Trazo que se ve en el mapa: { route, color, lugar, travelMode, esBicitas }
   const visibleRouteRef = useRef(null);
   // Tramos de la ruta BiCitas activa, guardados por número de parada
   const bicitasLegsRef = useRef({ usuarioRutaId: null, legs: {} });
@@ -87,9 +87,9 @@ export const useRouteTracking = ({
     [hideRoute, onPlaceArrival],
   );
 
-  // Dibuja la ruta hacia un solo lugar
+  // Dibuja la ruta hacia un solo lugar, en bici o a pie
   const drawPlaceRoute = useCallback(
-    async (lugar, { ajustarMapa = true } = {}) => {
+    async (lugar, travelMode, { ajustarMapa = true } = {}) => {
       // Si ya está ahí no hace falta consultar la ruta
       if (isAtPlace(userLocationRef.current, lugar)) {
         finishPlaceRoute(lugar);
@@ -98,9 +98,11 @@ export const useRouteTracking = ({
 
       const drawId = ++drawIdRef.current;
 
-      const tramos = await getRouteLegs(userLocationRef.current, [
-        getPlaceCoords(lugar),
-      ]);
+      const tramos = await getRouteLegs(
+        userLocationRef.current,
+        [getPlaceCoords(lugar)],
+        travelMode,
+      );
 
       if (!tramos) return false;
       if (drawId !== drawIdRef.current || !mapRef.current) return true;
@@ -110,6 +112,7 @@ export const useRouteTracking = ({
       showRoute({
         route,
         lugar,
+        travelMode,
         color: lugar.tipo?.color_hex || BICITAS_COLOR,
         esBicitas: false,
       });
@@ -203,7 +206,7 @@ export const useRouteTracking = ({
 
   // Pide un trazo nuevo desde donde está el usuario
   const recalculateRoute = useCallback(
-    async ({ esBicitas, lugar }) => {
+    async ({ esBicitas, lugar, travelMode }) => {
       if (Date.now() - lastRequestRef.current < ESPERA_ENTRE_CONSULTAS_MS) {
         return;
       }
@@ -216,7 +219,7 @@ export const useRouteTracking = ({
       }
 
       lastRequestRef.current = Date.now();
-      await drawPlaceRoute(lugar, { ajustarMapa: false });
+      await drawPlaceRoute(lugar, travelMode, { ajustarMapa: false });
     },
     [bicitasProgressRef, drawBicitasLeg, drawPlaceRoute],
   );

@@ -5,6 +5,7 @@ import {
   experienceIcons,
 } from "../../../config/experienceIcons";
 import { formatMinutes } from "../../../lib/tiempo";
+import { sandButtonClass } from "../../../config/cardStyles";
 import PlanActions from "./PlanActions";
 
 // Opción que se puede marcar, con ícono opcional
@@ -16,10 +17,10 @@ function AnswerChip({ icon, label, isSelected, onClick }) {
       type="button"
       onClick={onClick}
       aria-pressed={isSelected}
-      className={`flex items-center justify-center gap-2 min-h-11 px-2 py-2 rounded-xl border text-sm transition-colors duration-300 ${
+      className={`flex items-center justify-center gap-2 min-h-11 px-2 py-2 rounded-xl text-sm transition-colors duration-300 ${
         isSelected
-          ? "bg-[#F3D9A7] border-[#F3D9A7] text-texto font-medium"
-          : "bg-white border-texto/20 text-texto"
+          ? `${sandButtonClass} font-medium`
+          : "bg-white border border-texto/20 text-texto"
       }`}
     >
       {Icon && <Icon className="shrink-0 text-base" />}

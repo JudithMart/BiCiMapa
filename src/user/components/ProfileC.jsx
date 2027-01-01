@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { IoLogOutOutline } from "react-icons/io5";
 import { useAuth } from "../../context/AuthContext";
 import { logoutUser } from "../../services/auth.service";
+import LegalLink from "../../shared/components/LegalLink";
 import PassportBanner from "./passport/PassportBanner";
 import PremiumStatus from "./profile/PremiumStatus";
 import ProfileChallenges from "./profile/ProfileChallenges";
@@ -118,6 +119,10 @@ function ProfileC({
               )}
             </>
           )}
+
+          <p className="mt-8 text-center text-xs text-gray-500">
+            <LegalLink slug="privacidad" /> · <LegalLink slug="terminos" />
+          </p>
         </div>
       </div>
     </div>

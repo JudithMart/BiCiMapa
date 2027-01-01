@@ -33,7 +33,7 @@ function PassportCover({ pasaporte }) {
           alt=""
           className="w-full h-[clamp(7rem,21dvh,11rem)] object-cover"
         />
-        <span className="absolute top-3 left-3 px-3 py-1 rounded-full bg-[#F3D9A7] text-xs font-medium text-texto shadow-md">
+        <span className="absolute top-3 left-3 px-3 py-1 rounded-full bg-white/90 text-xs font-medium text-texto shadow-md">
           {label}
         </span>
       </div>

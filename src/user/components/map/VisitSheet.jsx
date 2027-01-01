@@ -1,17 +1,26 @@
 // src/user/components/map/VisitSheet.jsx
 import { useState } from "react";
 import { LuCheck, LuMapPin } from "react-icons/lu";
-import { registrarVisitaPregunta } from "../../../services/visita.service";
+import { savePendingVisitCode } from "../../../lib/visitaPendiente";
+import {
+  registrarVisitaPregunta,
+  registrarVisitaSinCuenta,
+} from "../../../services/visita.service";
+import LegalLink from "../../../shared/components/LegalLink";
 import EarnedStamp from "../passport/EarnedStamp";
 import ChallengeProgress from "../ChallengeProgress";
 import SheetOverlay from "./SheetOverlay";
 
 // Registro de una visita respondiendo la pregunta del lugar.
+// Sin cuenta, la visita queda apartada hasta que la persona cree la suya.
 // reto: el reto del mes si el lugar participa, para mostrar el avance
 function VisitSheet({
   place,
   question,
   reto,
+  isLoggedIn,
+  onLoginClick,
+  onRegisterClick,
   onRegistered,
   onOpenChallenge,
   onOpenPassport,
@@ -27,13 +36,18 @@ function VisitSheet({
     setIsSending(true);
     setErrorMessage("");
 
-    const { success, message, sellos, recompensas } = await registrarVisitaPregunta({
+    const registrar = isLoggedIn
+      ? registrarVisitaPregunta
+      : registrarVisitaSinCuenta;
+    const { success, message, codigo, sellos, recompensas } = await registrar({
       idLugar: place.id,
       respuesta: answer,
     });
 
     if (success) {
-      await onRegistered();
+      if (isLoggedIn) await onRegistered();
+      else savePendingVisitCode(codigo);
+
       setEarned({ sellos: sellos || [], recompensas: recompensas || [] });
     } else {
       setErrorMessage(message);
@@ -41,6 +55,45 @@ function VisitSheet({
 
     setIsSending(false);
   };
+
+  if (earned && !isLoggedIn) {
+    return (
+      <SheetOverlay
+        title={
+          earned.sellos.length > 0
+            ? "¡Ganaste tu primer sello!"
+            : "¡Visita registrada!"
+        }
+        subtitle={place.nombre}
+        onClose={onClose}
+      >
+        <div className="px-5 pb-4">
+          {earned.sellos.length > 0 && <EarnedStamp {...earned} />}
+
+          <p className="mt-4 text-base text-gray-600 leading-snug">
+            Crea tu cuenta para conservar{" "}
+            {earned.sellos.length > 0 ? "tu sello" : "tu visita"}. Te
+            esperamos 7 días.
+          </p>
+
+          <button
+            type="button"
+            onClick={onRegisterClick}
+            className="w-full min-h-11 mt-4 px-4 py-2 rounded-xl shadow-md bg-primary text-white text-sm font-medium"
+          >
+            Crear mi cuenta
+          </button>
+          <button
+            type="button"
+            onClick={onLoginClick}
+            className="w-full min-h-11 mt-1 text-sm font-medium text-texto"
+          >
+            Ya tengo cuenta
+          </button>
+        </div>
+      </SheetOverlay>
+    );
+  }
 
   if (earned) {
     return (
@@ -133,7 +186,10 @@ function VisitSheet({
 
         <p className="flex items-start gap-2 mt-3 text-xs text-gray-500">
           <LuMapPin className="shrink-0 mt-0.5" />
-          Usamos tu ubicación solo para confirmar que estás en el lugar.
+          <span>
+            Usamos tu ubicación solo para confirmar que estás en el lugar.{" "}
+            <LegalLink slug="privacidad">Aviso de privacidad</LegalLink>
+          </span>
         </p>
       </div>
     </SheetOverlay>

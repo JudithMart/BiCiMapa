@@ -1,6 +1,7 @@
 // src/user/components/plan/PlansSheet.jsx
 import { ChevronLeft } from "lucide-react";
 import SheetOverlay from "../map/SheetOverlay";
+import TravelModeSelector from "../TravelModeSelector";
 import PlanOptions from "./PlanOptions";
 import PlanQuestions from "./PlanQuestions";
 import PlanResult from "./PlanResult";
@@ -10,6 +11,8 @@ import PlanResult from "./PlanResult";
 function PlansSheet({
   planner,
   startsAtBicitas,
+  travelMode,
+  onTravelModeChange,
   onSelectPlace,
   onStart,
   onClose,
@@ -19,6 +22,13 @@ function PlansSheet({
   if (step === "opciones") {
     return (
       <SheetOverlay title="¿Qué te gustaría hacer?" onClose={onClose}>
+        <div className="px-5 pb-4">
+          <p className="mb-2 text-sm text-gray-600">¿Cómo te vas a mover?</p>
+          <TravelModeSelector
+            value={travelMode}
+            onChange={onTravelModeChange}
+          />
+        </div>
         <PlanOptions
           plans={planner.availablePlans}
           onSelect={planner.selectPlan}
@@ -53,7 +63,7 @@ function PlansSheet({
           isSurprise={plan.tipo === "sorpresa"}
           startsAtBicitas={startsAtBicitas}
           onSelectPlace={onSelectPlace}
-          onStart={() => onStart(plan, result.stops)}
+          onStart={() => onStart(plan, result)}
           onShowAnother={planner.showAnother}
         />
       )}

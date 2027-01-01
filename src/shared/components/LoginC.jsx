@@ -10,6 +10,7 @@ import {
 import { useAuth } from "../../context/AuthContext";
 import { useNavigate } from "react-router-dom";
 import ButtonPink from "./ButtonPink";
+import LegalLink from "./LegalLink";
 
 function LoginC({ onClose, onShowRegister, onAuthSuccess }) {
   const navigate = useNavigate();
@@ -276,6 +277,9 @@ function LoginC({ onClose, onShowRegister, onAuthSuccess }) {
                 </button>
               </>
             )}
+          </p>
+          <p className="pb-4 text-xs text-texto">
+            <LegalLink slug="privacidad" /> · <LegalLink slug="terminos" />
           </p>
         </div>
       </div>

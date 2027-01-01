@@ -2,14 +2,19 @@
 import React, { useState } from "react";
 import { registerUser } from "../../services/auth.service";
 import { FaEye, FaEyeSlash } from "react-icons/fa";
+import { getPendingVisitCode } from "../../lib/visitaPendiente";
 import ButtonPink from "./ButtonPink";
+import LegalLink from "./LegalLink";
 
-function RegisterC({ onClose }) {
+function RegisterC({ onClose, onShowLogin }) {
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [telefono, setTelefono] = useState("");
   const [nombre, setNombre] = useState("");
+  const [aceptaTerminos, setAceptaTerminos] = useState(false);
+  // Visita registrada sin cuenta que se pasará a la nueva cuenta
+  const [codigoVisita] = useState(getPendingVisitCode);
   const [mensaje, setMensaje] = useState("");
   const [tipoMensaje, setTipoMensaje] = useState(""); // 'error', 'success'
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -35,8 +40,22 @@ function RegisterC({ onClose }) {
         setTipoMensaje("error");
         return;
       }
-    
-      const { error } = await registerUser(email, password, nombre, telefono);
+
+      if (!aceptaTerminos) {
+        setMensaje(
+          "Para crear tu cuenta, acepta los términos y el aviso de privacidad.",
+        );
+        setTipoMensaje("error");
+        return;
+      }
+
+      const { error } = await registerUser(
+        email,
+        password,
+        nombre,
+        telefono,
+        codigoVisita ?? undefined,
+      );
       if (error) {
         setMensaje("Error al registrar: " + error.message);
         setTipoMensaje("error");
@@ -65,8 +84,7 @@ function RegisterC({ onClose }) {
   return (
     <div className="  flex items-center justify-center bg-transparent">
       <div
-        className="relative  flex items-center flex-col w-80 md:w-[650px] lg:w-[650px]  md:h-[680px] 
-        lg:h-[700px] h-[650px] rounded-2xl shadow-lg bg-cover bg-center"
+        className="relative flex flex-col w-80 md:w-[650px] max-h-[90dvh] overflow-hidden rounded-2xl shadow-lg bg-cover bg-center"
         style={{ backgroundImage: "url('/Fondos/FondoBicis.jpeg')" }}
       >
        
@@ -83,14 +101,20 @@ function RegisterC({ onClose }) {
         )}
         {/* Overlay rosa */}
         <div className="absolute inset-0 bg-secundary opacity-25 rounded-2xl z-10 pointer-events-none"></div>
-        <div className="relative z-20 w-full flex flex-col items-center">
+        <div className="relative z-20 w-full flex flex-col items-center overflow-y-auto scrollbar-hide pb-4">
           <div
-            className="flex items-center w-24 h-24 rounded-3xl bg-cover bg-center mt-14"
+            className="flex items-center w-24 h-24 rounded-3xl bg-cover bg-center mt-8 shrink-0"
             style={{ backgroundImage: "url('/Logo_blanco.webp')" }}
           ></div>
 
+          {codigoVisita && (
+            <p className="mt-4 mx-5 px-4 py-2 rounded-xl bg-white/80 text-sm text-center text-texto">
+              Al crear tu cuenta guardamos la visita que registraste.
+            </p>
+          )}
+
           {/* Input nombre */}
-          <div className="mt-8 w-full flex flex-col justify-start pl-6 px-5">
+          <div className="mt-5 w-full flex flex-col justify-start pl-6 px-5">
             <p className=" text-texto font-semibold text-base md:text-lg lg:text-xl ">
               Nombre
             </p>
@@ -154,6 +178,20 @@ function RegisterC({ onClose }) {
               Mínimo 8 caracteres, una mayúscula, un número y un símbolo.
             </span>
           </div>
+          {/* Aceptar términos y aviso de privacidad */}
+          <label className="flex items-start gap-3 mt-4 w-full pl-6 pr-5 text-xs text-texto leading-relaxed cursor-pointer">
+            <input
+              type="checkbox"
+              checked={aceptaTerminos}
+              onChange={(e) => setAceptaTerminos(e.target.checked)}
+              className="w-5 h-5 shrink-0 accent-primary"
+            />
+            <span>
+              Acepto los <LegalLink slug="terminos" /> y el{" "}
+              <LegalLink slug="privacidad" />. Usamos tus datos para tu cuenta,
+              tus visitas y tus promociones.
+            </span>
+          </label>
           <div className="-mt-5 w-full flex flex-col justify-start pl-6 px-5">
             <ButtonPink
               px="px-4"
@@ -171,6 +209,17 @@ function RegisterC({ onClose }) {
               </div>
             )}
           </div>
+
+          <p className="mt-2 text-xs text-texto">
+            ¿Ya tienes cuenta?
+            <button
+              type="button"
+              className="min-h-11 px-1 text-primary hover:underline"
+              onClick={onShowLogin}
+            >
+              Inicia sesión
+            </button>
+          </p>
         </div>
       </div>
     </div>

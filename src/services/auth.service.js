@@ -8,7 +8,14 @@ Funciones para:
 
 import { supabase } from "../lib/supabase";
 
-export const registerUser = async (email, password, nombre, telefono) => {
+// codigoVisita: visita registrada sin cuenta que se pasará a la nueva cuenta
+export const registerUser = async (
+  email,
+  password,
+  nombre,
+  telefono,
+  codigoVisita,
+) => {
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
@@ -17,6 +24,9 @@ export const registerUser = async (email, password, nombre, telefono) => {
       data: {
         nombre,
         telefono,
+        visita_pendiente: codigoVisita,
+        // Cuándo aceptó los términos y el aviso de privacidad
+        acepto_terminos: new Date().toISOString(),
       },
     },
   });

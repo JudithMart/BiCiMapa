@@ -1,6 +1,7 @@
 // src/user/components/map/FilterBar.jsx
 import { useState } from "react";
 import { LuLayoutGrid, LuSparkles } from "react-icons/lu";
+import { sandButtonClass } from "../../../config/cardStyles";
 import MoreFilters from "./MoreFilters";
 
 // Botón redondeado de la barra de filtros
@@ -56,9 +57,9 @@ function FilterBar({
             <button
               type="button"
               onClick={onOpenPlans}
-              className="flex items-center gap-2 px-5 py-2 rounded-full bg-[#F3D9A7] border border-[#F3D9A7] text-texto"
+              className={`flex items-center gap-2 px-5 py-2 rounded-full ${sandButtonClass}`}
             >
-              <LuSparkles />
+              <LuSparkles className="text-primary" />
               <span className="text-xs font-medium whitespace-nowrap">
                 ¿Qué hacemos?
               </span>

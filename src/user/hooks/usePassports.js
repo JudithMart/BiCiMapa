@@ -28,8 +28,9 @@ export const usePassports = (idUsuario) => {
       setPasaportes(data);
     };
 
+    // Con otra cuenta cambian los lugares que la base deja ver
     fetchPasaportes();
-  }, []);
+  }, [idUsuario]);
 
   // Vuelve a leer los sellos, por ejemplo después de registrar una visita
   const refreshStamps = useCallback(async () => {

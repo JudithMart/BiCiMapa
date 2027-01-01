@@ -13,6 +13,7 @@ import {
   LuRoute,
   LuStamp,
   LuFlag,
+  LuFileText,
   LuChartNoAxesColumn,
   LuLogOut,
 } from "react-icons/lu";
@@ -87,6 +88,11 @@ export default function AdminNavbar() {
       path: "/bicitas_historicas_manager/bicitas/novedades",
       icon: <LuChartNoAxesColumn size={18} />,
     },
+    {
+      label: "Avisos legales",
+      path: "/bicitas_historicas_manager/bicitas/legales",
+      icon: <LuFileText size={18} />,
+    },
   ];
 
   return (
@@ -119,13 +125,13 @@ export default function AdminNavbar() {
       {/* En pantallas bajas se junta el menú para que quepan todas las secciones */}
       <nav
         className={`
-        bg-colorAdmin_gray text-white shadow-lg flex flex-col py-10 [@media(max-height:860px)]:py-5 max-md:overflow-y-auto scrollbar-hide fixed md:relative top-0 left-0  z-50
+        bg-colorAdmin_gray text-white shadow-lg flex flex-col py-10 [@media(max-height:940px)]:py-5 max-md:overflow-y-auto scrollbar-hide fixed md:relative top-0 left-0  z-50
  h-dvh w-72   rounded-r-[50px] transform transition-transform duration-300
 
         ${open ? "translate-x-0" : "-translate-x-full md:translate-x-0  "}
       `}
       >
-        <div className="flex gap-10  px-8  mb-10 [@media(max-height:860px)]:mb-4">
+        <div className="flex gap-10  px-8  mb-10 [@media(max-height:940px)]:mb-4">
           <div>
             {" "}
             <button
@@ -142,7 +148,7 @@ export default function AdminNavbar() {
           </div>
         </div>
 
-        <div className="flex flex-col gap-3 px-5 ">
+        <div className="flex flex-col gap-3 [@media(max-height:940px)]:gap-1 px-5 ">
           {menuItems.map((item) => {
             const active = location.pathname === item.path;
 
@@ -153,7 +159,7 @@ export default function AdminNavbar() {
                 onClick={() => setOpen(false)}
                 className={`
                 flex items-center gap-4
-                px-5 py-4 [@media(max-height:860px)]:py-2.5 rounded-full
+                px-5 py-4 [@media(max-height:940px)]:py-2.5 rounded-full
                 transition
 
                 ${active ? "bg-primary shadow-lg md:w-72 " : "hover:bg-white/10"}
@@ -165,13 +171,13 @@ export default function AdminNavbar() {
             );
           })}
 
-          <div className="mt-6">
+          <div className="mt-6 [@media(max-height:940px)]:mt-2">
             <div className="flex items-center gap-3 px-5 text-texto font-extrabold uppercase text-base">
               <LuBike className="text-primary" />
               BiCitas
             </div>
 
-            <div className="mt-3 ml-5 flex flex-col gap-2">
+            <div className="mt-3 [@media(max-height:940px)]:mt-1 ml-5 flex flex-col gap-2 [@media(max-height:940px)]:gap-0.5">
               {bicitasItems.map((item) => {
                 const active = location.pathname === item.path;
 
@@ -182,7 +188,7 @@ export default function AdminNavbar() {
                     onClick={() => setOpen(false)}
                     className={`
                     flex items-center gap-3
-                    px-4 py-3 [@media(max-height:860px)]:py-2
+                    px-4 py-3 [@media(max-height:940px)]:py-2
                     rounded-full
                     transition
 

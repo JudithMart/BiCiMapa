@@ -1,7 +1,10 @@
 // services/bicitas.service.js
 import { supabase } from "../lib/supabase";
 
-// Rutas BICITAS
+// Una parada sin lugar es solo para Premium: la base no lo entrega a los demás
+const hasAllStops = (ruta) => ruta.ruta_lugar.every(({ lugar }) => lugar);
+
+// Rutas BICITAS donde la persona puede ver todas las paradas
 export const getRutas = async () => {
   const { data, error } = await supabase
     .from("ruta")
@@ -28,7 +31,7 @@ export const getRutas = async () => {
 
 
   return {
-    rutas: data,
+    rutas: data?.filter(hasAllStops),
     error,
   };
 };
@@ -133,7 +136,7 @@ export const getActiveRuta = async () => {
     .eq("activo", true)
     .maybeSingle();
 
-  return { ruta: data, error };
+  return { ruta: data?.ruta && hasAllStops(data.ruta) ? data : null, error };
 };
 
 

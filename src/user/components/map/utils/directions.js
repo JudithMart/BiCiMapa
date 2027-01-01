@@ -1,5 +1,9 @@
 // directions.js
 import mapboxgl from "mapbox-gl";
+import {
+  DEFAULT_TRAVEL_MODE,
+  travelModes,
+} from "../../../../config/travelModes";
 import { distanceInMeters } from "./geo";
 
 // Mapbox acepta 25 puntos por consulta: la salida y 24 paradas
@@ -29,10 +33,10 @@ const splitRouteIntoLegs = (route) => {
   });
 };
 
-const requestDirections = async (start, stops) => {
+const requestDirections = async (start, stops, travelMode) => {
   try {
     const puntos = [start, ...stops].map((coord) => coord.join(",")).join(";");
-    const url = `https://api.mapbox.com/directions/v5/mapbox/cycling/${puntos}?geometries=geojson&overview=full&annotations=distance&access_token=${mapboxgl.accessToken}`;
+    const url = `https://api.mapbox.com/directions/v5/mapbox/${travelModes[travelMode].perfil}/${puntos}?geometries=geojson&overview=full&annotations=distance&access_token=${mapboxgl.accessToken}`;
 
     const res = await fetch(url);
     const data = await res.json();
@@ -46,10 +50,14 @@ const requestDirections = async (start, stops) => {
   }
 };
 
-// Obtiene los tramos en bici hacia una o varias paradas con UNA sola consulta.
+// Obtiene los tramos hacia una o varias paradas con UNA sola consulta.
 // Devuelve null si no se pudo calcular la ruta.
-export const getRouteLegs = async (start, stops) => {
-  const destino = JSON.stringify(stops);
+export const getRouteLegs = async (
+  start,
+  stops,
+  travelMode = DEFAULT_TRAVEL_MODE,
+) => {
+  const destino = JSON.stringify({ stops, travelMode });
 
   const sePuedeReutilizar =
     ultimaConsulta?.destino === destino &&
@@ -60,7 +68,7 @@ export const getRouteLegs = async (start, stops) => {
   const consulta = {
     start,
     destino,
-    respuesta: requestDirections(start, stops),
+    respuesta: requestDirections(start, stops, travelMode),
   };
 
   ultimaConsulta = consulta;

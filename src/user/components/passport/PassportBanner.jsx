@@ -15,9 +15,9 @@ function PassportBanner({ passports, onOpen }) {
     <button
       type="button"
       onClick={onOpen}
-      className="flex items-center gap-3 w-full mt-3 px-4 py-3 rounded-xl bg-[#FBF1DD] shadow-md text-left"
+      className="flex items-center gap-3 w-full mt-3 px-4 py-3 rounded-xl bg-white/95 shadow-md text-left"
     >
-      <span className="flex items-center justify-center w-11 h-11 rounded-full shrink-0 bg-[#F3D9A7] text-xl text-texto">
+      <span className="flex items-center justify-center w-11 h-11 rounded-full shrink-0 bg-[#F6B4B7]/40 text-xl text-primary">
         <LuStamp />
       </span>
       <span className="flex-1 min-w-0">
