@@ -27,12 +27,13 @@ function FilterChip({ icon, label, color, isSelected, onClick }) {
 
 // Filtros del mapa: experiencias, "Para tu bici" y el resto dentro de "Más".
 // filters: ver buildMapFilters
+// onOpenRoute: muestra la ruta de una experiencia que tiene candado
 // onOpenPlans: abre "¿Qué te gustaría hacer?"; sin planes no se muestra
 function FilterBar({
   filters,
   selectedId,
-  es_premium,
   onSelect,
+  onOpenRoute,
   onOpenPlans,
 }) {
   const [showMore, setShowMore] = useState(false);
@@ -46,6 +47,16 @@ function FilterBar({
   // Tocar el filtro elegido lo quita
   const handleSelect = (id) => {
     setShowMore(false);
+
+    const locked = experiencias.find(
+      (filter) => filter.id === id && filter.isLocked,
+    );
+
+    if (locked) {
+      onOpenRoute(locked.ruta);
+      return;
+    }
+
     onSelect(id === selectedId ? null : id);
   };
 
@@ -92,7 +103,6 @@ function FilterBar({
           experiencias={experiencias}
           servicios={servicios}
           selectedId={selectedId}
-          es_premium={es_premium}
           onSelect={handleSelect}
           onClose={() => setShowMore(false)}
         />

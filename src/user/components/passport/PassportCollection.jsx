@@ -2,7 +2,7 @@
 import { TbLock } from "react-icons/tb";
 import ExperienceTag from "../ExperienceTag";
 import PassportStamp from "./PassportStamp";
-import ProgressBar from "./ProgressBar";
+import ProgressBar from "../ProgressBar";
 import RewardLabel from "./RewardLabel";
 
 // Colección del pasaporte: sus sellos, el avance y lo que se gana

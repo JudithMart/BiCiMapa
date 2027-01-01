@@ -159,7 +159,7 @@ export const getVisitsByPlace = async () => {
 export const getPlacesVisitedByUser = async (userId) => {
   const { data: visitas, error: visitasError } = await supabase
     .from("visita")
-    .select("id_lugar,fecha_visita,metodo,distancia_metros")
+    .select("id_lugar,fecha_visita,metodo,distancia_metros,id_promocion")
     .eq("id_usuario", userId)
     .eq("verificado", true)
     .order("fecha_visita", { ascending: false });
@@ -205,6 +205,7 @@ export const getPlacesVisitedByUser = async (userId) => {
       // Vienen ordenadas: la primera es la más reciente
       ultima_visita: parseDbDate(visitasLugar[0].fecha_visita),
       ultimo_metodo: visitasLugar[0].metodo,
+      ultima_con_promocion: !!visitasLugar[0].id_promocion,
       ultima_distancia: visitasLugar[0].distancia_metros,
     };
   });

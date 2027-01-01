@@ -9,6 +9,8 @@ export const getVisitedLugares = async (userId) => {
       `
       id_lugar,
       fecha_visita,
+      id_promocion,
+      fecha_promocion,
       lugar (
         id,
         nombre,

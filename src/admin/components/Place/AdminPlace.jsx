@@ -28,7 +28,8 @@ function AdminPlace({ lugares }) {
   const [selectedPlace, setSelectedPlace] = useState(null);
   const [openModal, setOpenModal] = useState(false);
   const [search, setSearch] = useState("");
-  const experiencias = useExperiencias();
+  // Las ligadas a una ruta toman sus lugares de ella: se cambian en Rutas
+  const experiencias = useExperiencias().filter(({ ruta }) => !ruta);
 
   const [form, setForm] = useState({
     nombre: "",

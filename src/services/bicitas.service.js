@@ -1,38 +1,51 @@
 // services/bicitas.service.js
 import { supabase } from "../lib/supabase";
 
-// Una parada sin lugar es solo para Premium: la base no lo entrega a los demás
-const hasAllStops = (ruta) => ruta.ruta_lugar.every(({ lugar }) => lugar);
+// La base no entrega las paradas de una ruta con candado a quien no es Premium
+const hasAllStops = ({ ruta_lugar }) =>
+  ruta_lugar.length > 0 && ruta_lugar.every(({ lugar }) => lugar);
 
-// Rutas BICITAS donde la persona puede ver todas las paradas
+// Rutas BICITAS activas, con sus paradas en orden. Primero las que también son
+// una experiencia. bloqueada: la persona necesita Premium para hacerla
 export const getRutas = async () => {
-  const { data, error } = await supabase
-    .from("ruta")
-    .select(
-      `
-      id,
-      nombre,
-      descripcion,
-      tiempo_estimado,
-      distancia_km,
+  const [{ data, error }, bloqueadas] = await Promise.all([
+    supabase
+      .from("ruta")
+      .select(
+        `
+        id,
+        nombre,
+        descripcion,
+        tiempo_estimado,
+        distancia_km,
+        imagen_url,
+        id_experiencia,
 
-      ruta_lugar(
-        orden,
-        lugar(
-          id,
-          nombre,
-          latitud,
-          longitud
+        ruta_lugar(
+          orden,
+          lugar(
+            id,
+            nombre,
+            imagen_url,
+            latitud,
+            longitud
+          )
         )
+      `,
       )
-    `,
-    )
-    .eq("activa", true);
-
+      .eq("activa", true)
+      .order("id_experiencia", { nullsFirst: false })
+      .order("nombre")
+      .order("orden", { referencedTable: "ruta_lugar" }),
+    supabase.rpc("rutas_bloqueadas"),
+  ]);
 
   return {
-    rutas: data?.filter(hasAllStops),
-    error,
+    rutas: data?.map((ruta) => ({
+      ...ruta,
+      bloqueada: !!bloqueadas.data?.includes(ruta.id),
+    })),
+    error: error || bloqueadas.error,
   };
 };
 

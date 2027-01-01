@@ -1,10 +1,9 @@
 import React from 'react'
-import { LuBike } from "react-icons/lu";
+import ProgressBar from "./ProgressBar";
 
 function Progress({
   completadas,
   total,
-  porcentaje,
   mostrarTexto = true,
   texto = "lugares visitados",
   mostrarTitulo = true,
@@ -21,23 +20,8 @@ function Progress({
                 </p>
               </div>
               {/* Barra de progreo */}
-              <div className="relative w-full bg-gray-200 rounded-full h-4 mt-4">
-                <div
-                  className="bg-primary/60 h-4 rounded-full"
-                  style={{
-                    width: `${porcentaje}%`,
-                  }}
-                ></div>
-                {/* Icono de la bici avanzando */}
-                <div
-                  className="absolute bottom-0 -translate-y-1/2"
-                  style={{
-                    left: `calc(${porcentaje}% - 16px)`,
-                    transform: "translateX(-50%)",
-                  }}
-                >
-                  <LuBike size={32} className="text-primary drop-shadow-lg" />
-                </div>
+              <div className="mt-1">
+                <ProgressBar value={completadas} total={total} tamano="grande" />
               </div>
               {mostrarTexto && (
                 total - completadas === 0 ? (

@@ -56,7 +56,7 @@ function ValidationC({
       if (response.sellos?.length > 0) {
         mostrarMensaje("¡Ganaste un sello!", "success", "/pasaporte");
       } else {
-        mostrarMensaje("¡Visita registrada exitosamente!", "success");
+        mostrarMensaje(response.message, "success");
       }
     } else {
       mostrarMensaje(response.message || "Error al registrar visita", "error");
@@ -111,7 +111,7 @@ function ValidationC({
           Muestra este escáner al personal del lugar. Usamos tu ubicación para
           confirmar que estás ahí.
         </p>
-        <p className="text-white/90 text-sm text-center mt-5">ò</p>
+        <p className="text-white/90 text-sm text-center mt-5">o</p>
 
         {/* INPUT PARA TOKEN MANUAL */}
         <div className="mt-3">

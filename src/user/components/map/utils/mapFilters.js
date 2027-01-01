@@ -33,28 +33,41 @@ const createTypeFilter = (idTipo, label, places) => ({
   matches: (place) => place.id_tipo === idTipo,
 });
 
-const createExperienceFilter = (experiencia) => ({
+// ruta: la que está ligada a la experiencia, si tiene
+const createExperienceFilter = (experiencia, ruta, isLocked) => ({
   id: `experiencia-${experiencia.slug}`,
   label: experiencia.nombre_corto,
   nombre: experiencia.nombre,
   icon: experienceIcons[experiencia.slug] || defaultExperienceIcon,
   color: COLOR_PRINCIPAL,
-  esPremium: experiencia.es_premium,
+  isLocked,
+  ruta,
   matches: (place) => experiencia.lugarIds.includes(place.id),
 });
 
-// Arma los filtros del mapa. Una experiencia aparece hasta que tiene lugares.
-// Sin Premium, las experiencias Premium van en "Más" con candado, porque la
-// base de datos no entrega sus lugares.
+// Arma los filtros del mapa. Una experiencia aparece hasta que tiene lugares
+// en el mapa o una ruta.
+// Sin Premium, las experiencias Premium van en "Más" con candado. El de una que
+// está ligada a una ruta depende solo de la ruta.
 // Devuelve { principales, experiencias, servicios }; las dos últimas van en "Más"
-export const buildMapFilters = (places, experiencias, esPremium) => {
+export const buildMapFilters = (places, experiencias, rutas, esPremium) => {
   const placeIds = new Set(places.map((place) => place.id));
-  const isLocked = (experiencia) => experiencia.es_premium && !esPremium;
-  const conLugares = experiencias.filter((experiencia) =>
-    isLocked(experiencia)
-      ? experiencia.lugarIds.length > 0
-      : experiencia.lugarIds.some((id) => placeIds.has(id)),
+  const getRuta = ({ id }) => rutas.find((ruta) => ruta.id_experiencia === id);
+  const isLocked = (experiencia) =>
+    getRuta(experiencia)?.bloqueada ?? (experiencia.es_premium && !esPremium);
+  const conLugares = experiencias.filter(
+    (experiencia) =>
+      getRuta(experiencia) ||
+      (isLocked(experiencia)
+        ? experiencia.lugarIds.length > 0
+        : experiencia.lugarIds.some((id) => placeIds.has(id))),
   );
+  const createFilter = (experiencia) =>
+    createExperienceFilter(
+      experiencia,
+      getRuta(experiencia),
+      isLocked(experiencia),
+    );
   const isVisible = (experiencia) =>
     !isLocked(experiencia) &&
     experiencias.indexOf(experiencia) < EXPERIENCIAS_VISIBLES;
@@ -68,12 +81,12 @@ export const buildMapFilters = (places, experiencias, esPremium) => {
         color: COLOR_PRINCIPAL,
         matches: () => true,
       },
-      ...conLugares.filter(isVisible).map(createExperienceFilter),
+      ...conLugares.filter(isVisible).map(createFilter),
       createTypeFilter(TIPO_CICLOPUERTO, "Para tu bici", places),
     ],
     experiencias: conLugares
       .filter((experiencia) => !isVisible(experiencia))
-      .map(createExperienceFilter),
+      .map(createFilter),
     servicios: SERVICIOS.filter(
       ({ reemplazadoPor }) =>
         !conLugares.some(({ slug }) => slug === reemplazadoPor),

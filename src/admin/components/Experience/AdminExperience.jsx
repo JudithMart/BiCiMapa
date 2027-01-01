@@ -73,8 +73,13 @@ function AdminExperience({ experiencias, lugares }) {
       );
     }
 
+    // Los lugares de una experiencia ligada a una ruta se cambian en Rutas
     const { error } = selectedExperience
-      ? await updateExperience(selectedExperience.id, values, form.lugares)
+      ? await updateExperience(
+          selectedExperience.id,
+          values,
+          selectedExperience.ruta ? undefined : form.lugares,
+        )
       : await createExperience(values, form.lugares);
 
     if (error) {
@@ -128,8 +133,15 @@ function AdminExperience({ experiencias, lugares }) {
       render: (experiencia) => (
         <div>
           <p className="text-xs font-medium">{experiencia.nombre}</p>
-          {experiencia.es_premium && (
+          {(experiencia.ruta
+            ? experiencia.ruta.solo_premium
+            : experiencia.es_premium) && (
             <p className="text-xs text-gray-500">Premium</p>
+          )}
+          {experiencia.ruta && (
+            <p className="text-xs text-gray-500">
+              Ruta: {experiencia.ruta.nombre}
+            </p>
           )}
         </div>
       ),
@@ -210,6 +222,7 @@ function AdminExperience({ experiencias, lugares }) {
           form={form}
           setForm={setForm}
           lugares={lugares}
+          ruta={selectedExperience?.ruta}
           onSave={handleSaveExperience}
         />
       </AdminFormModal>

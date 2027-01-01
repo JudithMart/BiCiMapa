@@ -30,6 +30,7 @@ import AdminPlacePage from "./admin/pages/AdminPlacePage";
 import AdminPromotionPage from "./admin/pages/AdminPromotionPage";
 
 import AdminBicitasRoutesPage from "./admin/pages/AdminBicitasRoutesPage";
+import AdminBicitasProfilePage from "./admin/pages/AdminBicitasProfilePage";
 import AdminChallengePage from "./admin/pages/AdminChallengePage";
 import AdminExperiencePage from "./admin/pages/AdminExperiencePage";
 import AdminPlanPage from "./admin/pages/AdminPlanPage";
@@ -203,6 +204,10 @@ function App() {
               <Route
                 path="/bicitas_historicas_manager/promociones"
                 element={<AdminPromotionPage />}
+              />
+              <Route
+                path="/bicitas_historicas_manager/bicitas/tarjeta"
+                element={<AdminBicitasProfilePage />}
               />
               <Route
                 path="/bicitas_historicas_manager/bicitas/rutas"

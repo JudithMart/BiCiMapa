@@ -4,9 +4,7 @@ import { getRouteLegs, MAX_PARADAS } from "../utils/directions";
 import { distanceInMeters } from "../utils/geo";
 import {
   BICITAS_COLOR,
-  clearBicitasMarker,
   clearRoutes,
-  drawBicitasMarker,
   drawRoute,
   fadeTraveledRoute,
   fitRoute,
@@ -55,7 +53,6 @@ export const useRouteTracking = ({
       drawRoute(mapRef.current, visibleRoute.route, visibleRoute.color);
 
       if (visibleRoute.esBicitas) {
-        drawBicitasMarker(mapRef.current, getPlaceCoords(visibleRoute.lugar));
         setRemainingInfo(getRemainingInfo(visibleRoute.route));
       }
     },
@@ -72,7 +69,6 @@ export const useRouteTracking = ({
   // Olvida por completo la ruta BiCitas (al terminarla o cancelarla)
   const resetRoute = useCallback(() => {
     hideRoute();
-    clearBicitasMarker();
     bicitasLegsRef.current = { usuarioRutaId: null, legs: {} };
     drawnLegRef.current = null;
     setRemainingInfo(SIN_INFO);

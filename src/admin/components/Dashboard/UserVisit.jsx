@@ -3,6 +3,12 @@ import { IoClose } from "react-icons/io5";
 // Forma en que se registró una visita
 const METODOS = { pregunta: "Pregunta", qr: "Promoción" };
 
+// Quien respondió la pregunta pudo canjear después una promoción
+const getMetodo = ({ ultimo_metodo, ultima_con_promocion }) =>
+  ultimo_metodo === "pregunta" && ultima_con_promocion
+    ? "Pregunta y promoción"
+    : METODOS[ultimo_metodo] || "Código";
+
 
 function UserVisit({ user, visits, loading, error, onClose }) {
   if (!user) return null;
@@ -82,7 +88,7 @@ function UserVisit({ user, visits, loading, error, onClose }) {
                       Última
                     </p>
                     <p className="text-sm font-semibold text-primary">
-                      {METODOS[lugar.ultimo_metodo] || "Código"}
+                      {getMetodo(lugar)}
                       {lugar.ultima_distancia != null &&
                         ` · a ${lugar.ultima_distancia} m`}
                     </p>

@@ -1,15 +1,29 @@
 // src/services/admin_experience.service.js
 import { supabase } from "../lib/supabase";
 import { savePlaceLinks } from "./admin_place_links.service";
+import { getExperiencePlaces } from "./experiencia.service";
 
 // CRUD EXPERIENCIAS
+// lugar_experiencia trae las paradas de la ruta si la experiencia está ligada
 export const getAllExperiences = async () => {
   const { data, error } = await supabase
     .from("experiencia")
-    .select("*, lugar_experiencia(id_lugar, lugar(nombre))")
+    .select(
+      `
+      *,
+      lugar_experiencia(id_lugar, lugar(nombre)),
+      ruta(id, nombre, solo_premium, ruta_lugar(id_lugar, orden, lugar(nombre)))
+    `,
+    )
     .order("orden");
 
-  return { data, error };
+  return {
+    data: data?.map((experiencia) => ({
+      ...experiencia,
+      lugar_experiencia: getExperiencePlaces(experiencia),
+    })),
+    error,
+  };
 };
 
 const saveExperiencePlaces = (idExperiencia, lugares) =>

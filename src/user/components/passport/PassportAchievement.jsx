@@ -1,6 +1,6 @@
 // src/user/components/passport/PassportAchievement.jsx
 import { LuTrophy } from "react-icons/lu";
-import ProgressBar from "./ProgressBar";
+import ProgressBar from "../ProgressBar";
 import RewardLabel from "./RewardLabel";
 
 // Logro del pasaporte, con su avance mientras no se cumple

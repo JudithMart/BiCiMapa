@@ -1,18 +1,14 @@
 // src/user/hooks/useNearbyVisit.js
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { parseDbDate } from "../../lib/fechas";
 import { getLugaresConPregunta } from "../../services/visita.service";
 import { distanceInMeters } from "../components/map/utils/geo";
 import { getClosedNearbyIds, saveClosedNearbyIds } from "../utils/seenNotices";
+import { isRecentVisit } from "../utils/visitStatus";
 
 // Más lejos ya no se puede decir que la persona está en el lugar
 const DISTANCIA_MAXIMA_METROS = 40;
 // Al cerrar un aviso no sale el de otro lugar hasta alejarse esta distancia
 const DISTANCIA_PARA_OTRO_AVISO_METROS = 80;
-const UN_DIA_MS = 24 * 60 * 60 * 1000;
-
-const isRecentVisit = ({ fecha_visita }) =>
-  Date.now() - parseDbDate(fecha_visita).getTime() < UN_DIA_MS;
 
 // Lugar donde está la persona y puede registrar su visita. Es null si no hay,
 // si ya lo visitó en las últimas 24 horas o si hoy cerró su aviso.

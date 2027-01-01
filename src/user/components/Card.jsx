@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 
-import { LuFlag, LuMapPinCheck, LuSearch, LuStamp } from "react-icons/lu";
+import { LuCheck, LuFlag, LuMapPinCheck, LuSearch, LuStamp } from "react-icons/lu";
 import { TbLock } from "react-icons/tb";
 import { ChevronDown, ChevronRight, Ticket } from "lucide-react";
 import SwipeSheet from "../../shared/components/SwipeSheet";
@@ -22,6 +22,7 @@ import { showMessage } from "../../lib/dialogs";
 // Tarjeta de un lugar. Al deslizarla hacia arriba muestra la descripción,
 // la pista, las experiencias, el reto, el pasaporte y el siguiente lugar.
 // minutes: { bici, pie }, tiempo aproximado para llegar.
+// visitStatus: lo que ya hizo aquí en 24 horas, ver getVisitStatus
 // stamps: pasaportes vigentes donde participa, ver getPlaceStamps
 function Card({
   image,
@@ -39,6 +40,7 @@ function Card({
   stamps = [],
   accionSello,
   onRegisterVisit,
+  visitStatus,
   onRouteClick,
   minutes,
   travelMode,
@@ -137,6 +139,11 @@ function Card({
   const mostrarPromociones = es_convenio && !esBaño && !esCiclopuerto;
   const selloObtenido = stamps.every(({ obtenido }) => obtenido);
   const puedeVerPromociones = es_premium && id_usuario;
+  const puedeCanjear =
+    mostrarPromociones &&
+    puedeVerPromociones &&
+    promociones.length > 0 &&
+    !visitStatus.isRedeemed;
   const { label: travelLabel, icon: TravelIcon } = travelModes[travelMode];
 
   // Despliega la tarjeta o la regresa a su tamaño, desde el inicio del texto
@@ -273,8 +280,20 @@ function Card({
             )}
           </div>
 
+          {/* VISITA YA REGISTRADA */}
+          {visitStatus.isVisited && (
+            <p className="flex items-center gap-2 mt-2 px-4 py-2 rounded-xl bg-secundary text-primary text-sm leading-snug">
+              <LuCheck className="text-lg shrink-0" />
+              <span>
+                Ya registraste tu visita
+                {visitStatus.isRedeemed && " y canjeaste tu promoción"}.
+                {puedeCanjear && " Aún puedes canjear tu promoción."}
+              </span>
+            </p>
+          )}
+
           {/* REGISTRAR VISITA: solo si el lugar tiene una pregunta */}
-          {onRegisterVisit && (
+          {onRegisterVisit && !visitStatus.isVisited && (
             <button
               type="button"
               onClick={onRegisterVisit}

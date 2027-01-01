@@ -1,4 +1,5 @@
 // src/user/components/ChallengeProgress.jsx
+import ProgressBar from "./ProgressBar";
 
 // Barra con el avance del usuario en el reto del mes
 function ChallengeProgress({ reto, verbo = "Llevas" }) {
@@ -6,12 +7,11 @@ function ChallengeProgress({ reto, verbo = "Llevas" }) {
 
   return (
     <div>
-      <div className="w-full bg-gray-200 rounded-full h-1.5">
-        <div
-          className="bg-primary h-1.5 rounded-full"
-          style={{ width: `${(completadas * 100) / requeridas}%` }}
-        />
-      </div>
+      <ProgressBar
+        value={completadas}
+        total={requeridas}
+        label="Avance del reto"
+      />
       <p className="mt-1 text-xs text-gray-500">
         {verbo} {completadas} de {requeridas}{" "}
         {requeridas === 1 ? "lugar" : "lugares"}

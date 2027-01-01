@@ -30,7 +30,7 @@ function BoxPromotion({
   return (
     <div className="relative w-full">
       <button
-        className="relative flex items-center gap-4 rounded-xl shadow-md p-3
+        className="relative flex items-center gap-4 max-[359px]:gap-3 text-left rounded-xl shadow-md p-3
          bg-white/90 transition-transform duration-150 active:scale-90
          focus:outline-none w-full "
         onClick={handleClick}
@@ -51,29 +51,26 @@ function BoxPromotion({
           <img
             src={imagenMostrar}
             alt={nombre}
-            className="w-16 h-16 object-cover rounded-lg flex-shrink-0"
+            className="w-16 h-16 max-[359px]:w-12 max-[359px]:h-12 object-cover rounded-lg flex-shrink-0"
           />
         )}
-        <div className="flex justify-between w-full items-center">
-          <div className="mt-2 flex flex-col items-start ">
-            <p className="text-texto font-semibold text-base text-left line-clamp-2">
-              {nombre}
-            </p>
-            <p
-              className="text-sm  font-light  uppercase"
-              style={tipoColor ? { color: tipoColor } : {}}
-            >
-              {tipo}
-            </p>
-          </div>
-          {es_convenio && (
-            <div className="flex flex-col items-end ml-8 bg-[#F0FDF4]">
-              <span className="px-2 py-1 text-xs text-[#16A34A] font-medium rounded ">
-                {total_promociones} promociones
-              </span>
-            </div>
-          )}
+        <div className="flex-1 min-w-0">
+          <p className="text-texto font-semibold text-base leading-snug line-clamp-2 break-words">
+            {nombre}
+          </p>
+          <p
+            className="text-sm font-light uppercase"
+            style={tipoColor ? { color: tipoColor } : {}}
+          >
+            {tipo}
+          </p>
         </div>
+        {es_convenio && (
+          <span className="shrink-0 px-2 py-1 rounded bg-[#F0FDF4] text-xs text-[#16A34A] font-medium whitespace-nowrap">
+            {total_promociones}{" "}
+            {total_promociones === 1 ? "promoción" : "promociones"}
+          </span>
+        )}
       </button>
     </div>
   );

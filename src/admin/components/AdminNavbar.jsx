@@ -7,6 +7,7 @@ import {
   LuTicket,
   LuBike,
   LuCompass,
+  LuStore,
   LuListChecks,
   LuMenu,
   LuX,
@@ -58,6 +59,11 @@ export default function AdminNavbar() {
   ];
 
   const bicitasItems = [
+    {
+      label: "Nuestra tarjeta",
+      path: "/bicitas_historicas_manager/bicitas/tarjeta",
+      icon: <LuStore size={18} />,
+    },
     {
       label: "Experiencias",
       path: "/bicitas_historicas_manager/bicitas/experiencias",

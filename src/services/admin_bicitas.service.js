@@ -8,6 +8,7 @@ export const getAllRoutes = async () => {
     .select(
       `
     *,
+    experiencia(nombre),
     ruta_lugar(
         orden,
         lugar:lugar(*)

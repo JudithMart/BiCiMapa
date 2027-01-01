@@ -10,7 +10,6 @@ export const useUserLocation = ({
   userLocationRef,
   setUserLocation,
   bicitasProgressRef,
-  setLlegaste,
   userMarkerRef,
   mapReady,
   setLocationReady,
@@ -69,8 +68,6 @@ export const useUserLocation = ({
 
                 bicitasProgressRef.current.procesando = true;
 
-                setLlegaste(true);
-
                 setArrivedPlace?.(lugarActual);
                 const progreso = bicitasProgressRef.current;
 
@@ -88,7 +85,6 @@ export const useUserLocation = ({
 
                   setBicitasProgress(null);
 
-                  setLlegaste(false);
                   resetRoute();
 
                   if (bicitasProgressRef.current) {
@@ -114,8 +110,6 @@ export const useUserLocation = ({
                 bicitasProgressRef.current = nuevo;
 
                 setBicitasProgress(nuevo);
-
-                setLlegaste(false);
 
                 setTimeout(() => {
                   // La ruta pudo cancelarse durante la espera
@@ -199,7 +193,6 @@ export const useUserLocation = ({
     mapRef,
     mapReady,
     bicitasProgressRef,
-    setLlegaste,
     setUserLocation,
     userLocationRef,
     userMarkerRef,

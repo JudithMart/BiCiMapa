@@ -1,6 +1,6 @@
 // src/user/components/map/VisitSheet.jsx
 import { useState } from "react";
-import { LuCheck, LuMapPin } from "react-icons/lu";
+import { LuCheck, LuMapPin, LuTicket } from "react-icons/lu";
 import { savePendingVisitCode } from "../../../lib/visitaPendiente";
 import {
   registrarVisitaPregunta,
@@ -10,22 +10,29 @@ import LegalLink from "../../../shared/components/LegalLink";
 import EarnedStamp from "../passport/EarnedStamp";
 import ChallengeProgress from "../ChallengeProgress";
 import SheetOverlay from "./SheetOverlay";
+import VisitMethods from "./VisitMethods";
 
 // Registro de una visita respondiendo la pregunta del lugar.
 // Sin cuenta, la visita queda apartada hasta que la persona cree la suya.
+// hasPromotions: si también se puede registrar canjeando una promoción, y
+// entonces primero se elige cómo
 // reto: el reto del mes si el lugar participa, para mostrar el avance
 function VisitSheet({
   place,
   question,
   reto,
+  hasPromotions,
+  esPremium,
   isLoggedIn,
   onLoginClick,
   onRegisterClick,
   onRegistered,
+  onRedeem,
   onOpenChallenge,
   onOpenPassport,
   onClose,
 }) {
+  const [isAnswering, setIsAnswering] = useState(!hasPromotions);
   const [answer, setAnswer] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -104,6 +111,17 @@ function VisitSheet({
             Guardamos tu visita a {place.nombre}.
           </p>
 
+          {hasPromotions && esPremium && (
+            <button
+              type="button"
+              onClick={onRedeem}
+              className="flex items-center justify-center gap-2 w-full min-h-11 mt-3 px-4 py-2 rounded-xl shadow-md bg-primary text-white text-sm font-medium"
+            >
+              <LuTicket className="text-lg shrink-0" />
+              Canjear mi promoción
+            </button>
+          )}
+
           {earned.sellos.length > 0 && (
             <EarnedStamp {...earned} onOpenPassport={onOpenPassport} />
           )}
@@ -136,62 +154,70 @@ function VisitSheet({
       subtitle={place.nombre}
       onClose={onClose}
     >
-      <div className="px-5 pb-4">
-        <fieldset disabled={isSending}>
-          <legend className="text-texto text-base leading-snug">
-            {question.pregunta}
-          </legend>
+      {isAnswering ? (
+        <div className="px-5 pb-4">
+          <fieldset disabled={isSending}>
+            <legend className="text-texto text-base leading-snug">
+              {question.pregunta}
+            </legend>
 
-          <div className="flex flex-col gap-2 mt-3">
-            {question.opciones.map((opcion) => (
-              <label
-                key={opcion}
-                className={`flex items-center gap-3 min-h-11 px-4 py-2 rounded-xl border text-sm cursor-pointer ${
-                  answer === opcion
-                    ? "bg-secundary border-primary text-primary font-medium"
-                    : "bg-white border-[#F6B4B7] text-gray-600"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="respuesta"
-                  value={opcion}
-                  checked={answer === opcion}
-                  onChange={() => {
-                    setAnswer(opcion);
-                    setErrorMessage("");
-                  }}
-                  className="accent-primary shrink-0"
-                />
-                {opcion}
-              </label>
-            ))}
-          </div>
-        </fieldset>
+            <div className="flex flex-col gap-2 mt-3">
+              {question.opciones.map((opcion) => (
+                <label
+                  key={opcion}
+                  className={`flex items-center gap-3 min-h-11 px-4 py-2 rounded-xl border text-sm cursor-pointer ${
+                    answer === opcion
+                      ? "bg-secundary border-primary text-primary font-medium"
+                      : "bg-white border-[#F6B4B7] text-gray-600"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="respuesta"
+                    value={opcion}
+                    checked={answer === opcion}
+                    onChange={() => {
+                      setAnswer(opcion);
+                      setErrorMessage("");
+                    }}
+                    className="accent-primary shrink-0"
+                  />
+                  {opcion}
+                </label>
+              ))}
+            </div>
+          </fieldset>
 
-        {errorMessage && (
-          <p role="alert" className="mt-3 text-sm text-red-500">
-            {errorMessage}
+          {errorMessage && (
+            <p role="alert" className="mt-3 text-sm text-red-500">
+              {errorMessage}
+            </p>
+          )}
+
+          <button
+            type="button"
+            onClick={handleSubmit}
+            disabled={!answer || isSending}
+            className="w-full min-h-11 mt-4 px-4 py-2 rounded-xl shadow-md bg-primary text-white text-sm font-medium disabled:opacity-60"
+          >
+            {isSending ? "Revisando tu ubicación..." : "Registrar mi visita"}
+          </button>
+
+          <p className="flex items-start gap-2 mt-3 text-xs text-gray-500">
+            <LuMapPin className="shrink-0 mt-0.5" />
+            <span>
+              Usamos tu ubicación solo para confirmar que estás en el lugar.{" "}
+              <LegalLink slug="privacidad">Aviso de privacidad</LegalLink>
+            </span>
           </p>
-        )}
-
-        <button
-          type="button"
-          onClick={handleSubmit}
-          disabled={!answer || isSending}
-          className="w-full min-h-11 mt-4 px-4 py-2 rounded-xl shadow-md bg-primary text-white text-sm font-medium disabled:opacity-60"
-        >
-          {isSending ? "Revisando tu ubicación..." : "Registrar mi visita"}
-        </button>
-
-        <p className="flex items-start gap-2 mt-3 text-xs text-gray-500">
-          <LuMapPin className="shrink-0 mt-0.5" />
-          <span>
-            Usamos tu ubicación solo para confirmar que estás en el lugar.{" "}
-            <LegalLink slug="privacidad">Aviso de privacidad</LegalLink>
-          </span>
-        </p>
-      </div>
+        </div>
+      ) : (
+        <VisitMethods
+          esPremium={esPremium}
+          onRedeem={onRedeem}
+          onAnswer={() => setIsAnswering(true)}
+        />
+      )}
     </SheetOverlay>
   );
 }

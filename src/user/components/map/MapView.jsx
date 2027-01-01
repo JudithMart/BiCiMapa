@@ -1,13 +1,17 @@
 import { useCallback, useRef, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import "mapbox-gl/dist/mapbox-gl.css";
-import { LocateFixed, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { LuListChecks } from "react-icons/lu";
 import { MdDirectionsBike } from "react-icons/md";
 import { GiDutchBike } from "react-icons/gi";
 import { useAuth } from "../../../context/AuthContext";
 import { placeTypes } from "../../../config/placeTypes";
-import { getPlaces, isFavorito } from "../../../services/lugar.service";
+import {
+  getPlaceById,
+  getPlaces,
+  isFavorito,
+} from "../../../services/lugar.service";
 import {
   getRutas,
   getActiveRuta,
@@ -43,14 +47,16 @@ import { useActivePlan } from "../../hooks/useActivePlan";
 import { usePlanner } from "../../hooks/usePlanner";
 import { useNearbyVisit } from "../../hooks/useNearbyVisit";
 import { usePlaceQuestion } from "../../hooks/usePlaceQuestion";
+import { getVisitStatus } from "../../utils/visitStatus";
 import { useTravelMode } from "../../hooks/useTravelMode";
+import { useBicitasPerfil } from "../../hooks/useBicitasPerfil";
 import { useRouteTracking } from "./hooks/useRouteTracking";
 import { useMapInitialization } from "./hooks/useMapInitialization";
 import { useUserLocation } from "./hooks/useUserLocation.jsx";
 import { usePlaceMarkers } from "./hooks/usePlaceMarkers.jsx";
+import { useDestinationMarker } from "./hooks/useDestinationMarker";
 import { useBicitasMarker } from "./hooks/useBicitasMarker.jsx";
 
-import { MdOutlineDirections } from "react-icons/md";
 import LoadingScreen from "../LoadingScreen.jsx";
 import ModalFeatures from "../ModalFeatures.jsx";
 import ReactivatePremium from "../ReactivatePremium";
@@ -64,13 +70,18 @@ import {
 import { useMemo } from "react";
 import centroMorelia from "../../../assets/geojson/centroMorelia";
 import ArrivalToast from "../Route/ArrivalToast.jsx";
+import ExperienceRouteBar from "../Route/ExperienceRouteBar";
 import ProgressWidget from "../Route/ProgressWidget";
 import RouteProgressWidget from "../Route/RouteProgressWidget.jsx";
 import { allende } from "../../../config/bicitasLocation";
 import { askConfirmation, showMessage } from "../../../lib/dialogs";
 import { getPendingVisitCode } from "../../../lib/visitaPendiente";
 import { travelModes } from "../../../config/travelModes";
+import { formatMinutes } from "../../../lib/tiempo";
 
+
+// Siempre la misma lista vacía, para no redibujar los marcadores
+const SIN_LUGARES = [];
 
 function MapView({ onLoginClick, onRegisterClick }) {
   const location = useLocation();
@@ -84,7 +95,6 @@ function MapView({ onLoginClick, onRegisterClick }) {
   const [places, setPlaces] = useState([]);
   const [userLocation, setUserLocation] = useState(null);
   const bicitasProgressRef = useRef(null);
-  const [llegaste, setLlegaste] = useState(false);
   const [arrivedPlace, setArrivedPlace] = useState(null);
 
   const [search, setSearch] = useState("");
@@ -93,19 +103,25 @@ function MapView({ onLoginClick, onRegisterClick }) {
   const bikeIconRef = useRef(null);
 
   const experiencias = useExperiencias();
+  const [rutas, setRutas] = useState([]);
+  const bicitasPerfil = useBicitasPerfil();
 
   const filters = useMemo(
-    () => buildMapFilters(places, experiencias, esPremium),
-    [places, experiencias, esPremium],
+    () => buildMapFilters(places, experiencias, rutas, esPremium),
+    [places, experiencias, rutas, esPremium],
+  );
+
+  const selectedFilter = useMemo(
+    () =>
+      [
+        ...filters.principales,
+        ...filters.experiencias,
+        ...filters.servicios,
+      ].find(({ id }) => id === selectedFilterId),
+    [filters, selectedFilterId],
   );
 
   const visiblePlaces = useMemo(() => {
-    const selectedFilter = [
-      ...filters.principales,
-      ...filters.experiencias,
-      ...filters.servicios,
-    ].find(({ id }) => id === selectedFilterId);
-
     return places.filter((place) => {
       if (!place) return false;
 
@@ -117,14 +133,19 @@ function MapView({ onLoginClick, onRegisterClick }) {
 
       return searchOk && filterOk;
     });
-  }, [places, search, filters, selectedFilterId]);
+  }, [places, search, selectedFilter]);
 
   const userLocationRef = useRef(null);
 
   const [selectedPlace, setSelectedPlace] = useState(null);
   // Con un lugar abierto, el mapa deja de centrarse en el usuario
   const placeOpenRef = useRef(false);
-  const [showNearby, setShowNearby] = useState(false);
+  // "Cerca de ti" se abre desde la barra inferior, ver Navbar
+  const showNearby = !!location.state?.showNearby;
+  const [wasNearbyOpen, setWasNearbyOpen] = useState(showNearby);
+
+  const closeNearbyPlaces = () =>
+    navigate(location.pathname + location.search, { replace: true });
   // Lugares del grupo que se tocó en el mapa
   const [clusterPlaces, setClusterPlaces] = useState(null);
   const {
@@ -150,6 +171,9 @@ function MapView({ onLoginClick, onRegisterClick }) {
   const noticeQuestion = usePlaceQuestion(
     premiumVencido ? null : noticePlace?.id,
   );
+  // Si ya registró su visita, el aviso de llegada no la vuelve a pedir
+  const canRegisterNotice =
+    !!noticeQuestion && !getVisitStatus(visitas, noticePlace?.id).isVisited;
   // Planes: las recomendaciones y el que la persona está siguiendo
   const [showPlans, setShowPlans] = useState(false);
   const planner = usePlanner({
@@ -200,8 +224,9 @@ function MapView({ onLoginClick, onRegisterClick }) {
   const [showChallenge, setShowChallenge] = useState(() =>
     new URLSearchParams(window.location.search).has("reto"),
   );
-  // Lugar al que se dirige el usuario, para que no se esconda en un grupo
-  const [destinoId, setDestinoId] = useState(null);
+  // Lugar elegido con "Llévame", con la forma de llegar en travelMode
+  const [destino, setDestino] = useState(null);
+  const destinoId = destino?.id;
 
   useEffect(() => {
     placeOpenRef.current = !!selectedPlace;
@@ -210,7 +235,13 @@ function MapView({ onLoginClick, onRegisterClick }) {
   const userMarkerRef = useRef(null);
 
   const [showBicitasCard, setShowBicitasCard] = useState(false);
+  // Ruta que se abre con su detalle en la tarjeta de BiCitas
   const [selectedRuta, setSelectedRuta] = useState(null);
+
+  const openBicitasCard = (ruta = null) => {
+    setSelectedRuta(ruta);
+    setShowBicitasCard(true);
+  };
 
   const [mapReady, setMapReady] = useState(false);
   const [locationReady, setLocationReady] = useState(false);
@@ -224,7 +255,6 @@ function MapView({ onLoginClick, onRegisterClick }) {
   };
 
   // Estado para rutas BiCitas
-  const [rutas, setRutas] = useState([]);
   const [bicitasProgress, setBicitasProgress] = useState(null);
   // const rutasCompletadas = await getRutasCompletadas();
   // const completadas = rutasCompletadas.filter(r=>r.completada).length;
@@ -235,10 +265,10 @@ function MapView({ onLoginClick, onRegisterClick }) {
 
   // Llegada al lugar elegido con "Llévame"
   const handlePlaceArrival = useCallback((place) => {
-    setDestinoId(null);
+    setDestino(null);
     setArrivedPlace(place);
     completeStop(place.id);
-  }, [setArrivedPlace, setDestinoId, completeStop]);
+  }, [setArrivedPlace, setDestino, completeStop]);
 
   const noticePlaceId = noticePlace?.id;
 
@@ -263,7 +293,11 @@ function MapView({ onLoginClick, onRegisterClick }) {
     onPlaceArrival: handlePlaceArrival,
   });
 
+  // Se vuelven a pedir si cambia la sesión o el Premium, por las que tienen
+  // candado
   useEffect(() => {
+    let isCurrent = true;
+
     const fetchRutas = async () => {
       const { rutas, error } = await getRutas();
 
@@ -272,19 +306,20 @@ function MapView({ onLoginClick, onRegisterClick }) {
         return;
       }
 
-      setRutas(rutas);
+      if (isCurrent) setRutas(rutas);
     };
 
     fetchRutas();
-  }, []);
 
-  const [activeRuta, setActiveRuta] = useState(null);
+    return () => {
+      isCurrent = false;
+    };
+  }, [userData?.id, esPremium]);
 
   // Recupera la ruta activa al entrar o cuando cambia la sesión
   useEffect(() => {
     const fetchData = async () => {
       if (!userData?.id || premiumVencido) {
-        setActiveRuta(null);
         setBicitasProgress(null);
         resetRoute();
         return;
@@ -293,7 +328,6 @@ function MapView({ onLoginClick, onRegisterClick }) {
       const active = await getActiveRuta();
 
       if (active.ruta) {
-        setActiveRuta(active.ruta);
         const rutaActiva = active.ruta;
         const ruta = rutaActiva.ruta;
         const puntoActual = rutaActiva.punto_actual ?? 1;
@@ -308,27 +342,21 @@ function MapView({ onLoginClick, onRegisterClick }) {
           lugarActual,
         });
       } else {
-        setActiveRuta(null);
         setBicitasProgress(null);
-        setLlegaste(false);
-        const all = await getRutas();
-        setRutas(all.rutas || []);
       }
     };
 
     fetchData();
   }, [userData?.id, premiumVencido, resetRoute]);
 
-  const rutasMostrar = activeRuta ? [activeRuta.ruta] : rutas;
-
-  // Termina la ruta y vuelve a mostrar las demás en la tarjeta de BiCitas
-  const handleFinishRuta = useCallback(async (idUsuarioRuta) => {
-    const resultado = await finishRuta(idUsuarioRuta);
-
-    if (!resultado.error) setActiveRuta(null);
-
-    return resultado;
-  }, []);
+  // La ruta en curso va primero, aunque ya no esté activa en el panel
+  const rutaEnCurso = bicitasProgress?.ruta;
+  const rutasMostrar = rutaEnCurso
+    ? [
+        rutas.find(({ id }) => id === rutaEnCurso.id) ?? rutaEnCurso,
+        ...rutas.filter(({ id }) => id !== rutaEnCurso.id),
+      ]
+    : rutas;
 
   // Dibuja el tramo hacia la parada actual cada vez que cambia
   useEffect(() => {
@@ -358,7 +386,7 @@ function MapView({ onLoginClick, onRegisterClick }) {
 
   // Abre la tarjeta de un lugar y acerca el mapa a él
   const handleOpenPlace = (place) => {
-    setShowNearby(false);
+    if (showNearby) closeNearbyPlaces();
     setClusterPlaces(null);
     setShowChallenge(false);
     setShowPlans(false);
@@ -399,14 +427,16 @@ function MapView({ onLoginClick, onRegisterClick }) {
 
     setSelectedPlace(null);
     setArrivedPlace(null);
-    setDestinoId(place.id ?? null);
+    // Como en las rutas, empieza sin filtro para ver solo el destino
+    setSelectedFilterId(null);
+    setDestino({ ...place, travelMode: mode });
     // cerrar modal de novedades si está abierto
     setShowNovedad(false);
 
     const dibujada = await drawPlaceRoute(place, mode);
 
     if (!dibujada) {
-      setDestinoId(null);
+      setDestino(null);
       await showMessage("No se pudo calcular la ruta, intenta de nuevo.");
     }
   };
@@ -415,7 +445,7 @@ function MapView({ onLoginClick, onRegisterClick }) {
     setShowBicitasCard(false);
 
     await handleDrawRoute({
-      nombre: "Allende 527",
+      nombre: "BiCitas",
       longitud: allende.lng,
       latitud: allende.lat,
       tipo: { color_hex: "#B57A86" },
@@ -454,6 +484,12 @@ function MapView({ onLoginClick, onRegisterClick }) {
     handleDrawRoute(stops[0].place, planMode);
   };
 
+  // Cancela el camino trazado con "Llévame"
+  const handleCancelDestino = () => {
+    hideRoute();
+    setDestino(null);
+  };
+
   const handleGoToStop = (place) => {
     setShowPlans(false);
     handleDrawRoute(place);
@@ -471,14 +507,14 @@ function MapView({ onLoginClick, onRegisterClick }) {
     setShowPlans(false);
     endPlan();
     hideRoute();
-    setDestinoId(null);
+    setDestino(null);
   };
 
   // Salta la parada actual; el trazo hacia ella ya no sirve
   const handleSkipStop = () => {
     completeStop();
     hideRoute();
-    setDestinoId(null);
+    setDestino(null);
   };
 
   //------------
@@ -488,8 +524,14 @@ function MapView({ onLoginClick, onRegisterClick }) {
       return;
     }
 
+    if (bicitasProgress && bicitasProgress.ruta.id !== ruta.id) {
+      await showMessage(
+        "Termina o cancela tu ruta actual antes de empezar otra.",
+      );
+      return;
+    }
+
     setShowBicitasCard(false);
-    setLlegaste(false);
 
     let progreso = await getUserRuta(ruta.id);
 
@@ -497,7 +539,8 @@ function MapView({ onLoginClick, onRegisterClick }) {
       const creada = await createRuta(ruta.id);
 
       if (!creada.data) {
-        console.log(creada.error);
+        console.error(creada.error);
+        await showMessage("No se pudo iniciar la ruta, intenta de nuevo.");
         return;
       }
 
@@ -521,6 +564,7 @@ function MapView({ onLoginClick, onRegisterClick }) {
     };
 
     setSelectedFilterId(null);
+    setDestino(null);
     bicitasProgressRef.current = nuevoProgreso;
     setBicitasProgress(nuevoProgreso);
 
@@ -549,8 +593,6 @@ function MapView({ onLoginClick, onRegisterClick }) {
 
     // Limpiar estado local
     setBicitasProgress(null);
-    setActiveRuta(null);
-    setLlegaste(false);
     setArrivedPlace(null);
     setShowBicitasCard(false);
     setSelectedRuta(null);
@@ -585,6 +627,52 @@ function MapView({ onLoginClick, onRegisterClick }) {
   }, [userLocation, selectedPlace]);
 
   //------------
+
+  // Cómo va y cuánto falta para el lugar elegido con "Llévame". Es un cálculo
+  // aproximado: no consulta a Mapbox
+  const destinoMode = travelModes[destino?.travelMode ?? travelMode];
+  const DestinoIcon = destinoMode.icon;
+  const destinoDetalle = useMemo(() => {
+    if (!destino) return "";
+
+    const { minutes } = estimateRouteInfo(
+      userLocation,
+      [destino.longitud, destino.latitud],
+      destino.travelMode,
+    );
+    const { label } = travelModes[destino.travelMode];
+
+    return minutes ? `${label} · ${formatMinutes(minutes)}` : label;
+  }, [destino, userLocation]);
+
+  // Minutos hacia el local de BiCitas en cada forma de moverse: { bici, pie }
+  const bicitasMinutes = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.keys(travelModes).map((mode) => [
+          mode,
+          estimateRouteInfo(userLocation, [allende.lng, allende.lat], mode)
+            .minutes,
+        ]),
+      ),
+    [userLocation],
+  );
+
+  // Acerca el mapa a las paradas de una ruta, sin que las tapen las tarjetas
+  const showRouteOnMap = ({ ruta_lugar }) => {
+    const lngs = ruta_lugar.map(({ lugar }) => Number(lugar.longitud));
+    const lats = ruta_lugar.map(({ lugar }) => Number(lugar.latitud));
+
+    if (!lngs.length) return;
+
+    mapRef.current?.fitBounds(
+      [
+        [Math.min(...lngs), Math.min(...lats)],
+        [Math.max(...lngs), Math.max(...lats)],
+      ],
+      { padding: { top: 190, bottom: 300, left: 50, right: 50 }, maxZoom: 16 },
+    );
+  };
 
   // Lugar que se sugiere al final de la tarjeta
   const nextPlace = useMemo(
@@ -646,7 +734,7 @@ function MapView({ onLoginClick, onRegisterClick }) {
   useBicitasMarker({
     mapRef,
     coordinates: [allende.lng, allende.lat],
-    onClick: () => setShowBicitasCard(true),
+    onClick: () => openBicitasCard(),
   });
 
   // Si la URL tiene ?goto=allende, centrar y mostrar la card
@@ -678,14 +766,13 @@ function MapView({ onLoginClick, onRegisterClick }) {
     userLocationRef,
     setUserLocation,
     bicitasProgressRef,
-    setLlegaste,
     userMarkerRef,
     setLocationReady,
     locationReady,
     mapReady,
     setBicitasProgress,
     advanceRoute,
-    finishRuta: handleFinishRuta,
+    finishRuta,
     bikeIconRef,
     setArrivedPlace,
     trackUserPosition,
@@ -693,43 +780,71 @@ function MapView({ onLoginClick, onRegisterClick }) {
     placeOpenRef,
   });
   //------------
-  // Lugares que se ven aunque el filtro o la búsqueda no los incluya: el
-  // abierto, el destino, el del aviso y las paradas del plan o de la ruta
+  // Con una ruta, un plan o un "Llévame" en curso solo se ve el lugar al que se
+  // dirige la persona. Si elige un filtro, también se ven sus lugares
+  const currentStop = bicitasProgress?.lugarActual ?? planPlace ?? destino;
+  const isOnTheWay = !!bicitasProgress || isFollowingPlan || !!destino;
+  const showOnlyDestination = isOnTheWay && selectedFilterId === null;
+  const isWalking =
+    !bicitasProgress && (destino?.travelMode ?? travelMode) === "pie";
+
+  const filteredPlaces = showOnlyDestination ? SIN_LUGARES : visiblePlaces;
+
+  // Lugares que se ven siempre: el destino de "Llévame" y el que está abierto.
+  // El del aviso no, si se sigue una ruta: ya se llegó a él
   const activePlaceIds = [
-    selectedPlace?.id,
     destinoId,
-    noticePlace?.id,
-    ...(isFollowingPlan ? activePlan.stopIds : []),
-    ...(bicitasProgress?.ruta?.ruta_lugar?.map(({ lugar }) => lugar?.id) ?? []),
+    selectedPlace?.id,
+    showOnlyDestination ? null : noticePlace?.id,
   ];
   // Como texto, para no redibujar los marcadores si la lista no cambió
   const hiddenActiveIds = places
     .filter(
       (place) =>
-        activePlaceIds.includes(place.id) && !visiblePlaces.includes(place),
+        activePlaceIds.includes(place.id) && !filteredPlaces.includes(place),
     )
     .map(({ id }) => id)
     .join(",");
 
+  // La parada actual se marca con la bici, así que no lleva su propio ícono
+  const currentStopId = currentStop?.id;
   const mapPlaces = useMemo(() => {
-    if (!hiddenActiveIds) return visiblePlaces;
+    if (!hiddenActiveIds && !currentStopId) return filteredPlaces;
 
     const ids = hiddenActiveIds.split(",");
 
-    return [...visiblePlaces, ...places.filter(({ id }) => ids.includes(id))];
-  }, [visiblePlaces, places, hiddenActiveIds]);
+    return [
+      ...filteredPlaces,
+      ...places.filter(({ id }) => ids.includes(id)),
+    ].filter(({ id }) => id !== currentStopId);
+  }, [filteredPlaces, places, hiddenActiveIds, currentStopId]);
 
-  // Lugar al que se dirige la persona
-  const destinationId =
-    destinoId ?? bicitasProgress?.lugarActual?.id ?? planPlace?.id;
+  // Abre la tarjeta de la parada. Si no es visible en el mapa se pide aparte
+  const handleSelectStop = useCallback(
+    async (id) => {
+      const visible = places.find((place) => place.id === id);
+      const { place } = visible ? { place: visible } : await getPlaceById(id);
+
+      if (place) setSelectedPlace(place);
+    },
+    [places, setSelectedPlace],
+  );
+
+  useDestinationMarker({
+    mapRef,
+    mapReady,
+    place: currentStop,
+    icon: isWalking ? travelModes.pie.icon : undefined,
+    onSelect: handleSelectStop,
+  });
 
   usePlaceMarkers({
     mapRef,
     mapReady,
     places: mapPlaces,
-    fixedPlaceId: destinationId,
+    fixedPlaceId: destinoId,
     getIcon,
-    highlightedPlaceId: selectedPlace?.id ?? destinationId ?? null,
+    highlightedPlaceId: selectedPlace?.id ?? destinoId,
     onSelectPlace: setSelectedPlace,
     onSelectCluster: setClusterPlaces,
   });
@@ -812,13 +927,28 @@ function MapView({ onLoginClick, onRegisterClick }) {
   }, []);
 
   const novedadVisible =
-    showNovedad && !!novedades && !showReactivation && !selectedPlace;
+    showNovedad &&
+    !!novedades &&
+    !showReactivation &&
+    !selectedPlace &&
+    !showNearby;
+
+  // Al abrir "Cerca de ti" se cierran las tarjetas, para que no lo tapen
+  if (showNearby !== wasNearbyOpen) {
+    setWasNearbyOpen(showNearby);
+
+    if (showNearby) {
+      setSelectedPlace(null);
+      setShowBicitasCard(false);
+      setArrivedPlace(null);
+    }
+  }
 
   // El aviso de lugar cercano espera a que no haya nada más en pantalla
   const nearbyVisible =
     !arrivedPlace &&
-    !!noticeQuestion &&
-    !destinoId &&
+    canRegisterNotice &&
+    !destino &&
     !bicitasProgress &&
     !selectedPlace &&
     !clusterPlaces &&
@@ -859,17 +989,13 @@ function MapView({ onLoginClick, onRegisterClick }) {
               className="ml-3 flex-1 min-w-0 outline-none bg-transparent"
             />
             <button
-              onClick={() =>
-                handleDrawRoute({
-                  nombre: "Allende 527",
-                  longitud: allende.lng,
-                  latitud: allende.lat,
-                  tipo: { color_hex: "#B57A86" },
-                })
-              }
+              onClick={() => {
+                setSelectedPlace(null);
+                openBicitasCard();
+              }}
               className="ml-3 shrink-0 inline-flex items-center gap-2 rounded-full bg-[#B57A86] px-4 py-2 text-white font-semibold shadow-md shadow-[#B57A86]/25 transition-transform hover:-translate-y-0.5"
             >
-              <MdOutlineDirections className="h-3 w-3" />
+              <MdDirectionsBike className="h-4 w-4" />
               <p className="text-xs md:text-sm font-normal">BiCitas</p>
             </button>
           </div>
@@ -900,16 +1026,16 @@ function MapView({ onLoginClick, onRegisterClick }) {
       <FilterBar
         filters={filters}
         selectedId={selectedFilterId}
-        es_premium={userData?.es_premium}
         onSelect={(id) => {
+          const ruta = filters.experiencias
+            .concat(filters.principales)
+            .find((filter) => filter.id === id)?.ruta;
+
           setSelectedFilterId(id);
+          if (ruta) showRouteOnMap(ruta);
 
-          // Con un plan o una ruta en curso el trazo se conserva
-          if (isFollowingPlan || bicitasProgress) return;
-
-          hideRoute();
-          setDestinoId(null);
         }}
+        onOpenRoute={openBicitasCard}
         onOpenPlans={
           planner.availablePlans.length > 0 || isFollowingPlan
             ? handleOpenPlans
@@ -917,26 +1043,15 @@ function MapView({ onLoginClick, onRegisterClick }) {
         }
       />
 
-      {/* BOTÓN CERCA DE TI */}
-      <button
-        onClick={() => setShowNearby(true)}
-        className={`fixed right-4 z-40 flex items-center justify-center w-12 h-12 rounded-full bg-white/95 text-[#B57A86] shadow-xl ${
-          bicitasProgress || isFollowingPlan ? "bottom-44" : "bottom-28"
-        }`}
-        aria-label="Cerca de ti"
-        title="Cerca de ti"
-      >
-        <LocateFixed className="w-5 h-5" />
-      </button>
-
-      {showNearby && (
+      {/* CERCA DE TI */}
+      {showNearby && !showReactivation && (
         <NearbyPlaces
           places={visiblePlaces}
           userLocation={userLocation}
           travelMode={travelMode}
           onTravelModeChange={setTravelMode}
           onSelectPlace={handleOpenPlace}
-          onClose={() => setShowNearby(false)}
+          onClose={closeNearbyPlaces}
         />
       )}
 
@@ -998,7 +1113,16 @@ function MapView({ onLoginClick, onRegisterClick }) {
           reto={
             reto?.lugarIds.includes(visitToRegister.place.id) ? reto : null
           }
+          hasPromotions={
+            visitToRegister.place.es_convenio &&
+            visitToRegister.place.promocion?.length > 0 &&
+            !getVisitStatus(visitas, visitToRegister.place.id).isRedeemed
+          }
+          esPremium={esPremium}
           isLoggedIn={!!userData?.id}
+          onRedeem={() =>
+            navigate(`/promociones/${visitToRegister.place.slug}`)
+          }
           onLoginClick={() => {
             setVisitToRegister(null);
             onLoginClick();
@@ -1123,6 +1247,7 @@ function MapView({ onLoginClick, onRegisterClick }) {
                   placeQuestion &&
                   (() => handleRegisterVisit(selectedPlace, placeQuestion))
                 }
+                visitStatus={getVisitStatus(visitas, selectedPlace.id)}
                 onClose={() => setSelectedPlace(null)}
                 onRouteClick={() => handleDrawRoute(selectedPlace)}
                 minutes={routeInfo.minutes}
@@ -1144,10 +1269,27 @@ function MapView({ onLoginClick, onRegisterClick }) {
       {bicitasProgress && !showBicitasCard && (
         <RouteProgressWidget
           bicitasProgress={bicitasProgress}
-          onClick={() => setShowBicitasCard(true)}
+          onClick={() => openBicitasCard()}
            onCancel={handleCancelRuta}
         />
       )}
+
+      {/* RUTA DE LA EXPERIENCIA ELEGIDA */}
+      {selectedFilter?.ruta &&
+        !selectedFilter.ruta.bloqueada &&
+        !bicitasProgress &&
+        !isFollowingPlan &&
+        !destino && (
+          <ExperienceRouteBar
+            ruta={selectedFilter.ruta}
+            onOpen={() => openBicitasCard(selectedFilter.ruta)}
+            onStart={() =>
+              userData?.id
+                ? handleDrawBicitasRoute(selectedFilter.ruta)
+                : openBicitasCard(selectedFilter.ruta)
+            }
+          />
+        )}
 
       {isFollowingPlan && !bicitasProgress && (
         <ProgressWidget
@@ -1158,6 +1300,20 @@ function MapView({ onLoginClick, onRegisterClick }) {
           onClick={() => setShowPlans(true)}
           onCancel={handleEndPlan}
           cancelLabel="Cerrar plan"
+        />
+      )}
+
+      {/* CAMINO A UN LUGAR CON "LLÉVAME" */}
+      {destino && !bicitasProgress && !isFollowingPlan && (
+        <ProgressWidget
+          icon={<DestinoIcon />}
+          siguienteNombre={destino.nombre}
+          detalle={destinoDetalle}
+          onClick={() =>
+            destinoId ? handleSelectStop(destinoId) : openBicitasCard()
+          }
+          onCancel={handleCancelDestino}
+          cancelLabel="Cancelar camino"
         />
       )}
 
@@ -1172,8 +1328,9 @@ function MapView({ onLoginClick, onRegisterClick }) {
         }
         isPlanFinished={isPlanStop && isFinished}
         onRegisterVisit={
-          noticeQuestion &&
-          (() => handleRegisterVisit(noticePlace, noticeQuestion))
+          canRegisterNotice
+            ? () => handleRegisterVisit(noticePlace, noticeQuestion)
+            : undefined
         }
         onDone={closeArrival}
       />
@@ -1204,19 +1361,17 @@ function MapView({ onLoginClick, onRegisterClick }) {
               onClick={(e) => e.stopPropagation()}
             >
               <CardBicitas
+                perfil={bicitasPerfil}
                 rutas={rutasMostrar}
-                onRouteClick={handleDrawBicitasRoute}
-                onRouteClickDirection={handleGoToAllende}
+                initialRutaId={selectedRuta?.id}
                 bicitasProgress={bicitasProgress}
-                llegaste={llegaste}
-                lugares={
-                  selectedRuta
-                    ? selectedRuta.ruta_lugar?.map((rl) => rl.lugar) || []
-                    : []
-                }
-                minutes={remainingInfo.minutes}
-                km={remainingInfo.km}
-                userData={userData}
+                remainingInfo={remainingInfo}
+                isLoggedIn={!!userData?.id}
+                minutes={bicitasMinutes}
+                travelMode={travelMode}
+                onTravelModeChange={setTravelMode}
+                onGoToBicitas={handleGoToAllende}
+                onStartRoute={handleDrawBicitasRoute}
                 onClose={() => {
                   setShowBicitasCard(false);
                   setSelectedRuta(null);

@@ -1,6 +1,6 @@
 // src/user/components/passport/PassportCover.jsx
 import { formatDate } from "../../utils/profileData";
-import ProgressBar from "./ProgressBar";
+import ProgressBar from "../ProgressBar";
 
 // Etiqueta de la portada y su fecha, según el estado del pasaporte
 const getStatusTexts = ({ estado, completo, fecha_inicio, fecha_fin }) => {

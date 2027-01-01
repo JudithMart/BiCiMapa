@@ -1,8 +1,5 @@
 // mapRoutes.js
 import mapboxgl from "mapbox-gl";
-import { createElement } from "react";
-import { createRoot } from "react-dom/client";
-import { MdOutlineElectricBike } from "react-icons/md";
 import { getTraveledFraction } from "./routeProgress";
 
 export const BICITAS_COLOR = "#B57A86";
@@ -12,7 +9,6 @@ const TRAVELED_LAYER = "route-traveled";
 const REMAINING_LAYER = "route-remaining";
 const DURACION_ANIMACION_MS = 1200;
 
-let bicitasMarker = null;
 let animationId = null;
 
 const stopRouteAnimation = () => {
@@ -31,45 +27,6 @@ export const clearRoutes = (map) => {
   });
 
   if (map.getSource(ROUTE_SOURCE)) map.removeSource(ROUTE_SOURCE);
-};
-
-export const clearBicitasMarker = () => {
-  if (bicitasMarker) {
-    bicitasMarker.remove();
-    bicitasMarker = null;
-  }
-};
-
-// Marca en el mapa la siguiente parada de la ruta BiCitas
-export const drawBicitasMarker = (map, coordinates) => {
-  clearBicitasMarker();
-
-  const el = document.createElement("div");
-
-  const root = createRoot(el);
-
-  root.render(
-    createElement(
-      "div",
-      {
-        style: {
-          width: "30px",
-          height: "30px",
-          borderRadius: "50%",
-          background: BICITAS_COLOR,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          color: "white",
-          fontSize: "18px",
-          boxShadow: "0 4px 12px rgba(0,0,0,.25)",
-        },
-      },
-      createElement(MdOutlineElectricBike),
-    ),
-  );
-
-  bicitasMarker = new mapboxgl.Marker(el).setLngLat(coordinates).addTo(map);
 };
 
 // Oculta una parte del color intenso; debajo queda el trazo decolorado

@@ -9,6 +9,7 @@ import {
   clearPlacesFromRoute,
   addPlaceToRoute,
 } from "../../../services/admin_bicitas.service";
+import { getAllExperiences } from "../../../services/admin_experience.service";
 import RoutesBicitasForm from "../Form/RoutesBicitasForm";
 import ButtonPink from "../../../shared/components/ButtonPink";
 import AdminFormModal from "../AdminFormModal";
@@ -23,31 +24,52 @@ import {
 } from "../../../services/admin_places.service";
 import { askConfirmation, showMessage } from "../../../lib/dialogs";
 
+const EMPTY_ROUTE = {
+  nombre: "",
+  descripcion: "",
+  tiempo_estimado: "",
+  distancia_km: "",
+  activa: true,
+  imagen: null,
+  imagen_url: "",
+  solo_premium: false,
+  id_experiencia: null,
+  lugaresSeleccionados: [],
+};
+
 function AdminBicitasRoutes({ rutas }) {
   const [selectedPlace, setSelectedPlace] = useState(null);
   const [openModal, setOpenModal] = useState(false);
   const [openLugarModal, setOpenLugarModal] = useState(false);
   const [search, setSearch] = useState("");
   const [lugares, setLugares] = useState([]);
+  const [experiencias, setExperiencias] = useState([]);
 
   useEffect(() => {
-    const loadPlaces = async () => {
-      const { data } = await getAllPlaces();
+    const loadData = async () => {
+      const [lugaresResult, experienciasResult] = await Promise.all([
+        getAllPlaces(),
+        getAllExperiences(),
+      ]);
 
-      setLugares(data || []);
+      if (experienciasResult.error) console.error(experienciasResult.error);
+
+      setLugares(lugaresResult.data || []);
+      setExperiencias(experienciasResult.data || []);
     };
 
-    loadPlaces();
+    loadData();
   }, []);
 
-  const [form, setForm] = useState({
-    nombre: "",
-    descripcion: "",
-    tiempo_estimado: "",
-    distancia_km: "",
-    activa: true,
-    lugaresSeleccionados: [],
-  });
+  const [form, setForm] = useState(EMPTY_ROUTE);
+
+  // Cada experiencia muestra una sola ruta: se ocultan las que ya usan otras
+  const experienciasDisponibles = experiencias.filter(
+    ({ id }) =>
+      !rutas.some(
+        (ruta) => ruta.id_experiencia === id && ruta.id !== selectedPlace?.id,
+      ),
+  );
 
   const [lugarForm, setLugarForm] = useState({
     nombre: "",
@@ -71,13 +93,19 @@ function AdminBicitasRoutes({ rutas }) {
       tiempo_estimado: route.tiempo_estimado || "",
       distancia_km: route.distancia_km ?? "",
       activa: route.activa ?? true,
+      imagen: null,
+      imagen_url: route.imagen_url || "",
+      solo_premium: route.solo_premium,
+      id_experiencia: route.id_experiencia,
       lugaresSeleccionados:
-        route.ruta_lugar?.map((item) => ({
-          id: item.lugar.id,
-          nombre: item.lugar.nombre,
-          orden: item.orden,
-          visible_mapa: item.lugar.visible_mapa ?? false,
-        })) || [],
+        route.ruta_lugar
+          ?.map((item) => ({
+            id: item.lugar.id,
+            nombre: item.lugar.nombre,
+            orden: item.orden,
+            visible_mapa: item.lugar.visible_mapa ?? false,
+          }))
+          .sort((a, b) => a.orden - b.orden) || [],
     });
     setOpenModal(true);
   };
@@ -95,11 +123,20 @@ function AdminBicitasRoutes({ rutas }) {
       tiempo_estimado: form.tiempo_estimado,
       distancia_km: form.distancia_km === "" ? null : Number(form.distancia_km),
       activa: form.activa,
-      visible_mapa: form.visible_mapa,
-      
+      imagen_url: form.imagen_url || null,
+      solo_premium: form.solo_premium,
+      id_experiencia: form.id_experiencia,
     };
 
-    delete values.lugaresSeleccionados;
+    if (form.imagen) {
+      try {
+        values.imagen_url = await uploadPlaceImage(form.imagen);
+      } catch (error) {
+        console.error("Error al subir la imagen:", error);
+        await showMessage("No se pudo subir la imagen, intenta de nuevo.");
+        return;
+      }
+    }
 
     let error;
     let savedRoute = selectedPlace;
@@ -107,10 +144,10 @@ function AdminBicitasRoutes({ rutas }) {
     if (selectedPlace) {
       ({ error } = await updateRoute(selectedPlace.id, values));
     } else {
-      const { data } = await createRoute(values);
+      const resultado = await createRoute(values);
 
-  
-      savedRoute = data;
+      error = resultado.error;
+      savedRoute = resultado.data;
     }
 
     if (error) {
@@ -127,10 +164,17 @@ function AdminBicitasRoutes({ rutas }) {
           id_ruta: savedRoute.id,
           id_lugar: lugar.id,
           orden: lugar.orden,
-          
         }));
 
-        await addPlaceToRoute(inserts);
+        ({ error } = await addPlaceToRoute(inserts));
+      }
+
+      if (error) {
+        console.error(error);
+        await showMessage(
+          "La ruta se guardó, pero no todos sus lugares. Revísala y guarda de nuevo.",
+        );
+        return;
       }
     }
 
@@ -212,6 +256,14 @@ function AdminBicitasRoutes({ rutas }) {
           <p className="text-xs text-start font-medium">
             {route.nombre || route.lugar?.nombre || "Sin nombre"}
           </p>
+          {route.solo_premium && (
+            <p className="text-xs text-start text-gray-500">Solo Premium</p>
+          )}
+          {route.experiencia && (
+            <p className="text-xs text-start text-gray-500">
+              Experiencia: {route.experiencia.nombre}
+            </p>
+          )}
         </div>
       ),
     },
@@ -311,14 +363,7 @@ function AdminBicitasRoutes({ rutas }) {
             onClick={() => {
               setSelectedPlace(null);
 
-              setForm({
-                nombre: "",
-                descripcion: "",
-                tiempo_estimado: "",
-                distancia_km: "",
-                activa: true,
-                lugaresSeleccionados: [],
-              });
+              setForm(EMPTY_ROUTE);
 
               setOpenModal(true);
             }}
@@ -344,6 +389,7 @@ function AdminBicitasRoutes({ rutas }) {
           setForm={setForm}
           onSave={handleSaveRoute}
           lugares={lugares}
+          experiencias={experienciasDisponibles}
           onCreateLugar={handleOpenLugarModal}
         />
       </AdminFormModal>

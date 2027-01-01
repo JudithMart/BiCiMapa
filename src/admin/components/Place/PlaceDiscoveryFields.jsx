@@ -13,7 +13,7 @@ function PlaceDiscoveryFields({ form, setForm, experiencias, lugares }) {
     <>
       <FormField
         title="Experiencias"
-        help="Un lugar puede estar en varias. Define en qué filtros del mapa aparece."
+        help="Un lugar puede estar en varias. Define en qué filtros del mapa aparece. Las que muestran una ruta se cambian en Rutas."
       >
         <CheckboxList
           options={experiencias.map(({ id, nombre, es_premium }) => ({
