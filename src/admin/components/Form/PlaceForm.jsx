@@ -5,6 +5,7 @@ import { placeTypes } from "../../../config/placeTypes";
 import LocationSearch from "../Place/LocationSearch";
 import AdminLocationMap from "../Place/AdminLocationMap";
 import PlaceDiscoveryFields from "../Place/PlaceDiscoveryFields";
+import PlaceInfoFields from "../Place/PlaceInfoFields";
 import PlaceVisitFields from "../Place/PlaceVisitFields";
 
 function PlaceForm({ form, setForm, experiencias, lugares, onSave }) {
@@ -96,6 +97,7 @@ function PlaceForm({ form, setForm, experiencias, lugares, onSave }) {
       {/* Al crear un lugar desde una ruta solo se piden los datos básicos */}
       {experiencias && (
         <>
+          <PlaceInfoFields form={form} setForm={setForm} />
           <PlaceDiscoveryFields
             form={form}
             setForm={setForm}

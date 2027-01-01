@@ -11,10 +11,19 @@ const getActionLabel = ({ completado, unido }) => {
   return "Ver lugares y unirme";
 };
 
+// Si el lugar ya contó, o qué falta para que cuente
+const getVisitLabel = ({ visitadosIds, completado, unido }, idLugar) => {
+  if (visitadosIds.includes(idLugar)) {
+    return "Tu visita a este lugar ya contó para el reto.";
+  }
+  if (completado) return "Ya completaste este reto.";
+  if (unido) return "Tu próxima visita aquí cuenta para el reto.";
+
+  return "Únete antes de registrar tu visita para que cuente.";
+};
+
 // Resumen del reto del mes dentro de la tarjeta de un lugar que participa
 function ChallengeInfo({ reto, idLugar, isLoggedIn, onOpen }) {
-  const yaVisitado = reto.visitadosIds.includes(idLugar);
-
   return (
     <section className="mt-5">
       <h3 className="text-texto font-semibold text-base">Reto del mes</h3>
@@ -26,9 +35,7 @@ function ChallengeInfo({ reto, idLugar, isLoggedIn, onOpen }) {
         </p>
 
         <p className="mt-1 mb-3 text-gray-600 text-sm">
-          {yaVisitado
-            ? "Ya visitaste este lugar y cuenta para el reto."
-            : "Visitar este lugar cuenta para el reto."}
+          {getVisitLabel(reto, idLugar)}
         </p>
 
         {isLoggedIn && <ChallengeProgress reto={reto} />}

@@ -4,7 +4,7 @@ import { useAuth } from "../../context/AuthContext";
 import { usePassports } from "../hooks/usePassports";
 
 function Passport({ onLoginClick }) {
-  const { userAuth } = useAuth();
+  const { userAuth, userData } = useAuth();
   const { passports, isLoading, hasError } = usePassports(userAuth?.id);
 
   return (
@@ -13,6 +13,7 @@ function Passport({ onLoginClick }) {
       isLoading={isLoading}
       hasError={hasError}
       isLoggedIn={!!userAuth}
+      esPremium={!!userData?.es_premium}
       onLoginClick={onLoginClick}
     />
   );

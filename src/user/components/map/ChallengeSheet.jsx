@@ -81,19 +81,30 @@ function ChallengeSheet({
             ¡Completaste el reto! Ve a BiCitas y reclama tu premio.
           </p>
         ) : unido ? (
-          <p className="flex items-center gap-2 mt-3 text-primary text-sm font-medium">
-            <LuCheck className="shrink-0" />
-            Ya estás en el reto
-          </p>
+          <>
+            <p className="flex items-center gap-2 mt-3 text-primary text-sm font-medium">
+              <LuCheck className="shrink-0" />
+              Ya estás en el reto
+            </p>
+            <p className="mt-1 text-sm text-gray-600 leading-snug">
+              Tu primera visita a cada lugar cuenta aquí. Si vuelves otro día,
+              cuenta para tu pasaporte.
+            </p>
+          </>
         ) : (
-          <button
-            type="button"
-            onClick={handleJoin}
-            disabled={isJoining}
-            className="w-full min-h-11 mt-3 px-4 py-2 rounded-xl shadow-md bg-primary text-white text-sm font-medium disabled:opacity-60"
-          >
-            {isLoggedIn ? "Me uno al reto" : "Inicia sesión para unirte"}
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={handleJoin}
+              disabled={isJoining}
+              className="w-full min-h-11 mt-3 px-4 py-2 rounded-xl shadow-md bg-primary text-white text-sm font-medium disabled:opacity-60"
+            >
+              {isLoggedIn ? "Me uno al reto" : "Inicia sesión para unirte"}
+            </button>
+            <p className="mt-2 text-sm text-gray-600 leading-snug">
+              Solo cuentan las visitas que registres después de unirte.
+            </p>
+          </>
         )}
 
         {joinError && (
@@ -145,8 +156,8 @@ function ChallengeSheet({
             Ve a un lugar de la lista y abre su tarjeta.
           </ChallengeStep>
           <ChallengeStep number={2}>
-            Toca “Ya llegué, registrar mi visita” y responde la pregunta del
-            lugar.
+            Toca “Ya llegué, registrar mi visita” y responde la pregunta o
+            escanea el QR del lugar.
             {es_premium
               ? " También cuenta si canjeas su promoción con el QR."
               : " Con Premium también cuenta canjear su promoción."}

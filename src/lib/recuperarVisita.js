@@ -7,8 +7,16 @@ import {
   markVisitCodeReviewed,
 } from "./visitaPendiente";
 
-const getResultMessage = ({ success, message, lugar, sellos, recompensas }) => {
+const getResultMessage = ({
+  success,
+  message,
+  lugar,
+  sellos,
+  recompensas,
+  id_reto,
+}) => {
   if (!success) return message;
+  if (id_reto) return `¡Listo! Tu visita a ${lugar} cuenta para tu reto.`;
   if (sellos.length === 0) return `¡Listo! Guardamos tu visita a ${lugar}.`;
 
   const recompensa = recompensas.length

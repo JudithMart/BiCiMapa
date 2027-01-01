@@ -1,5 +1,5 @@
 import { supabase } from '../lib/supabase';
-import { parseDbDate, toLocalDay } from "../lib/fechas";
+import { toLocalDay } from "../lib/fechas";
 
 // Obtener el reto activo más reciente que ya comenzó
 export const getRetoActivo = async () => {
@@ -29,15 +29,10 @@ export const getRetoLugares = async (idReto) => {
     .eq("id_reto", idReto);
 };
 
-// Visitas hechas dentro de las fechas del reto, aunque la persona se una después
-export const getVisitasDelReto = (visitas, reto) => {
-  if (!reto) return [];
-
-  return visitas.filter((visita) => {
-    const dia = toLocalDay(parseDbDate(visita.fecha_visita));
-    return dia >= reto.fecha_inicio && dia <= reto.fecha_fin;
-  });
-};
+// Visitas que contaron para el reto. Las demás son del pasaporte: la base lo
+// decide al registrarlas, con reto_de_visita
+export const getVisitasDelReto = (visitas, reto) =>
+  reto ? visitas.filter(({ id_reto }) => id_reto === reto.id) : [];
 
 // Retos que ya comenzaron, con sus lugares, del más reciente al más antiguo
 export const getRetosConLugares = async () => {

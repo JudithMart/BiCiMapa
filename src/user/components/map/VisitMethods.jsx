@@ -1,5 +1,10 @@
 // src/user/components/map/VisitMethods.jsx
-import { LuChevronRight, LuMessageCircleQuestion, LuTicket } from "react-icons/lu";
+import {
+  LuChevronRight,
+  LuMessageCircleQuestion,
+  LuQrCode,
+  LuTicket,
+} from "react-icons/lu";
 import { TbLock } from "react-icons/tb";
 
 // Una forma de registrar la visita
@@ -25,8 +30,16 @@ function MethodButton({ icon, title, detail, disabled, onClick }) {
   );
 }
 
-// Elige cómo registrar la visita cuando el lugar tiene promoción y pregunta
-function VisitMethods({ esPremium, onRedeem, onAnswer }) {
+// Elige cómo registrar la visita cuando el lugar tiene más de una forma.
+// onSelect("pregunta" | "qr")
+function VisitMethods({
+  hasPromotions,
+  hasQuestion,
+  hasQr,
+  esPremium,
+  onRedeem,
+  onSelect,
+}) {
   return (
     <div className="px-5 pb-4">
       <p className="text-texto text-base leading-snug">
@@ -34,31 +47,42 @@ function VisitMethods({ esPremium, onRedeem, onAnswer }) {
       </p>
 
       <div className="flex flex-col gap-2 mt-3">
-        <MethodButton
-          icon={esPremium ? <LuTicket /> : <TbLock />}
-          title="Canjear promoción"
-          detail={
-            esPremium
-              ? "Escanea el código QR del lugar"
-              : "Solo con Premium. Actívalo en BiCitas"
-          }
-          disabled={!esPremium}
-          onClick={onRedeem}
-        />
-        <MethodButton
-          icon={<LuMessageCircleQuestion />}
-          title="Responder la pregunta"
-          detail={
-            esPremium
-              ? "Después también puedes canjear tu promoción"
-              : "Busca la respuesta en el lugar"
-          }
-          onClick={onAnswer}
-        />
+        {hasPromotions && (
+          <MethodButton
+            icon={esPremium ? <LuTicket /> : <TbLock />}
+            title="Canjear promoción"
+            detail={
+              esPremium
+                ? "Escanea el QR de la promoción"
+                : "Solo con Premium. Actívalo en BiCitas"
+            }
+            disabled={!esPremium}
+            onClick={onRedeem}
+          />
+        )}
+        {hasQr && (
+          <MethodButton
+            icon={<LuQrCode />}
+            title="Escanear el QR de visita"
+            detail="Búscalo en el lugar"
+            onClick={() => onSelect("qr")}
+          />
+        )}
+        {hasQuestion && (
+          <MethodButton
+            icon={<LuMessageCircleQuestion />}
+            title="Responder la pregunta"
+            detail="Busca la respuesta en el lugar"
+            onClick={() => onSelect("pregunta")}
+          />
+        )}
       </div>
 
       <p className="mt-3 text-xs text-gray-500">
-        Con cualquiera de las dos cuenta una visita.
+        Con cualquiera cuenta una sola visita.
+        {hasPromotions &&
+          esPremium &&
+          " Después también puedes canjear tu promoción."}
       </p>
     </div>
   );

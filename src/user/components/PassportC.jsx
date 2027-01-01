@@ -19,7 +19,14 @@ function PassportSection({ title, children }) {
 }
 
 // Pantalla del pasaporte: el que está abierto y los demás para cambiar
-function PassportC({ passports, isLoading, hasError, isLoggedIn, onLoginClick }) {
+function PassportC({
+  passports,
+  isLoading,
+  hasError,
+  isLoggedIn,
+  esPremium,
+  onLoginClick,
+}) {
   const navigate = useNavigate();
   const contentRef = useRef(null);
   const [openId, setOpenId] = useState(null);
@@ -84,7 +91,10 @@ function PassportC({ passports, isLoading, hasError, isLoggedIn, onLoginClick })
 
               {pasaporte.recompensas.length > 0 && (
                 <PassportSection title="Mis recompensas">
-                  <PassportRewards recompensas={pasaporte.recompensas} />
+                  <PassportRewards
+                    recompensas={pasaporte.recompensas}
+                    esPremium={esPremium}
+                  />
                 </PassportSection>
               )}
 
@@ -93,6 +103,7 @@ function PassportC({ passports, isLoading, hasError, isLoggedIn, onLoginClick })
                   <PassportCollection
                     key={coleccion.id}
                     coleccion={coleccion}
+                    esPremium={esPremium}
                     onOpenPlace={({ slug }) => navigate(`/mapa?place=${slug}`)}
                   />
                 ))}
@@ -101,7 +112,11 @@ function PassportC({ passports, isLoading, hasError, isLoggedIn, onLoginClick })
               {pasaporte.logros.length > 0 && (
                 <PassportSection title="Logros">
                   {pasaporte.logros.map((logro) => (
-                    <PassportAchievement key={logro.id} logro={logro} />
+                    <PassportAchievement
+                      key={logro.id}
+                      logro={logro}
+                      esPremium={esPremium}
+                    />
                   ))}
                 </PassportSection>
               )}

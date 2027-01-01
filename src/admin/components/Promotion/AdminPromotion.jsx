@@ -305,7 +305,9 @@ function AdminPromotion({ promociones }) {
           open={openQR}
           token={selectedToken}
           onClose={() => setOpenQR(false)}
-          promotion={selectedPromotion}
+          nombre={selectedPromotion?.lugar?.nombre}
+          detalle={selectedPromotion?.descuento}
+          instruccion="Solo Premium. Escanéalo desde la app"
           onGenerateNew={handleGenerateNewToken}
         />
       </div>{" "}

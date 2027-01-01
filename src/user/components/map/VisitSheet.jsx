@@ -1,26 +1,66 @@
 // src/user/components/map/VisitSheet.jsx
 import { useState } from "react";
-import { LuCheck, LuMapPin, LuTicket } from "react-icons/lu";
+import { LuCheck, LuFlag, LuMapPin, LuStamp, LuTicket } from "react-icons/lu";
 import { savePendingVisitCode } from "../../../lib/visitaPendiente";
 import {
   registrarVisitaPregunta,
+  registrarVisitaQR,
   registrarVisitaSinCuenta,
 } from "../../../services/visita.service";
 import LegalLink from "../../../shared/components/LegalLink";
+import { countsForChallenge } from "../../utils/challengeStatus";
 import EarnedStamp from "../passport/EarnedStamp";
 import ChallengeProgress from "../ChallengeProgress";
 import SheetOverlay from "./SheetOverlay";
 import VisitMethods from "./VisitMethods";
+import VisitQr from "./VisitQr";
+import VisitQuestion from "./VisitQuestion";
 
-// Registro de una visita respondiendo la pregunta del lugar.
+// Dice para qué cuenta la visita antes de registrarla
+function VisitDestination({ reto, isForChallenge, hasPendingStamp, onOpenChallenge }) {
+  const canJoin = !!reto && !reto.unido && !reto.completado;
+
+  if (!isForChallenge && !hasPendingStamp && !canJoin) return null;
+
+  const Icon = isForChallenge ? LuFlag : LuStamp;
+
+  return (
+    <div className="mx-5 mb-4 px-4 py-2.5 rounded-xl bg-[#F6B4B7]/20 text-sm text-texto leading-snug">
+      <p className="flex items-start gap-2">
+        <Icon className="shrink-0 mt-0.5 text-primary" />
+        {isForChallenge
+          ? `Esta visita cuenta para el reto “${reto.nombre}”.`
+          : hasPendingStamp
+            ? "Esta visita cuenta para tu pasaporte."
+            : "Aún no te unes al reto, así que esta visita no contará en él."}
+      </p>
+
+      {canJoin && (
+        <button
+          type="button"
+          onClick={onOpenChallenge}
+          className="min-h-11 -mb-1.5 text-sm font-medium text-primary text-left"
+        >
+          ¿Mejor para el reto? Únete primero
+        </button>
+      )}
+    </div>
+  );
+}
+
+// Registro de una visita con la pregunta del lugar o con su QR.
 // Sin cuenta, la visita queda apartada hasta que la persona cree la suya.
-// hasPromotions: si también se puede registrar canjeando una promoción, y
-// entonces primero se elige cómo
+// methods: formas de registrarla, ver useVisitMethods. Si hay más de una, o si
+// hasPromotions permite canjear una promoción, primero se elige cómo
+// qrCode: código leído con la cámara del celular, fuera de la app
 // reto: el reto del mes si el lugar participa, para mostrar el avance
+// hasPendingStamp: si al lugar le falta su sello en el pasaporte
 function VisitSheet({
   place,
-  question,
+  methods,
+  qrCode,
   reto,
+  hasPendingStamp,
   hasPromotions,
   esPremium,
   isLoggedIn,
@@ -32,30 +72,41 @@ function VisitSheet({
   onOpenPassport,
   onClose,
 }) {
-  const [isAnswering, setIsAnswering] = useState(!hasPromotions);
-  const [answer, setAnswer] = useState("");
+  // "pregunta", "qr" o null mientras se elige
+  const [method, setMethod] = useState(() => {
+    if (qrCode) return "qr";
+    if (hasPromotions || (methods.pregunta && methods.tiene_qr)) return null;
+
+    return methods.pregunta ? "pregunta" : "qr";
+  });
   const [isSending, setIsSending] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
-  // Lo que dio la visita: { sellos, recompensas }. Es null hasta registrarla
+  // Lo que dio la visita: { sellos, recompensas, countedForChallenge }. Es null
+  // hasta registrarla
   const [earned, setEarned] = useState(null);
 
-  const handleSubmit = async () => {
+  // datos: { respuesta } o { token }, según la forma elegida
+  const handleSubmit = async (datos) => {
     setIsSending(true);
     setErrorMessage("");
 
+    const registrarConCuenta =
+      method === "qr" ? registrarVisitaQR : registrarVisitaPregunta;
     const registrar = isLoggedIn
-      ? registrarVisitaPregunta
+      ? registrarConCuenta
       : registrarVisitaSinCuenta;
-    const { success, message, codigo, sellos, recompensas } = await registrar({
-      idLugar: place.id,
-      respuesta: answer,
-    });
+    const { success, message, codigo, sellos, recompensas, id_reto } =
+      await registrar({ idLugar: place.id, ...datos });
 
     if (success) {
       if (isLoggedIn) await onRegistered();
       else savePendingVisitCode(codigo);
 
-      setEarned({ sellos: sellos || [], recompensas: recompensas || [] });
+      setEarned({
+        sellos: sellos || [],
+        recompensas: recompensas || [],
+        countedForChallenge: !!id_reto,
+      });
     } else {
       setErrorMessage(message);
     }
@@ -75,7 +126,12 @@ function VisitSheet({
         onClose={onClose}
       >
         <div className="px-5 pb-4">
-          {earned.sellos.length > 0 && <EarnedStamp {...earned} />}
+          {earned.sellos.length > 0 && (
+            <EarnedStamp
+              sellos={earned.sellos}
+              recompensas={earned.recompensas}
+            />
+          )}
 
           <p className="mt-4 text-base text-gray-600 leading-snug">
             Crea tu cuenta para conservar{" "}
@@ -123,13 +179,18 @@ function VisitSheet({
           )}
 
           {earned.sellos.length > 0 && (
-            <EarnedStamp {...earned} onOpenPassport={onOpenPassport} />
+            <EarnedStamp
+              sellos={earned.sellos}
+              recompensas={earned.recompensas}
+              esPremium={esPremium}
+              onOpenPassport={onOpenPassport}
+            />
           )}
 
-          {reto && (
+          {reto && earned.countedForChallenge && (
             <div className="mt-4">
               <p className="mb-2 text-base font-semibold text-texto">
-                {reto.nombre}
+                Contó para el reto “{reto.nombre}”
               </p>
               <ChallengeProgress reto={reto} />
               <button
@@ -137,10 +198,13 @@ function VisitSheet({
                 onClick={onOpenChallenge}
                 className="min-h-11 text-sm font-medium text-primary"
               >
-                {reto.completado || reto.unido
-                  ? "Ver mi reto"
-                  : "Ver el reto y unirme"}
+                Ver mi reto
               </button>
+              {hasPendingStamp && (
+                <p className="text-sm text-gray-600 leading-snug">
+                  Vuelve otro día y gana también el sello de este lugar.
+                </p>
+              )}
             </div>
           )}
         </div>
@@ -154,54 +218,39 @@ function VisitSheet({
       subtitle={place.nombre}
       onClose={onClose}
     >
-      {isAnswering ? (
-        <div className="px-5 pb-4">
-          <fieldset disabled={isSending}>
-            <legend className="text-texto text-base leading-snug">
-              {question.pregunta}
-            </legend>
+      {isLoggedIn && (
+        <VisitDestination
+          reto={reto}
+          isForChallenge={countsForChallenge(reto, place.id)}
+          hasPendingStamp={hasPendingStamp}
+          onOpenChallenge={onOpenChallenge}
+        />
+      )}
 
-            <div className="flex flex-col gap-2 mt-3">
-              {question.opciones.map((opcion) => (
-                <label
-                  key={opcion}
-                  className={`flex items-center gap-3 min-h-11 px-4 py-2 rounded-xl border text-sm cursor-pointer ${
-                    answer === opcion
-                      ? "bg-secundary border-primary text-primary font-medium"
-                      : "bg-white border-[#F6B4B7] text-gray-600"
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="respuesta"
-                    value={opcion}
-                    checked={answer === opcion}
-                    onChange={() => {
-                      setAnswer(opcion);
-                      setErrorMessage("");
-                    }}
-                    className="accent-primary shrink-0"
-                  />
-                  {opcion}
-                </label>
-              ))}
-            </div>
-          </fieldset>
+      {method ? (
+        <div className="px-5 pb-4">
+          {method === "qr" ? (
+            <VisitQr
+              initialCode={qrCode}
+              isSending={isSending}
+              onChange={() => setErrorMessage("")}
+              onSubmit={(token) => handleSubmit({ token })}
+            />
+          ) : (
+            <VisitQuestion
+              pregunta={methods.pregunta}
+              opciones={methods.opciones}
+              isSending={isSending}
+              onChange={() => setErrorMessage("")}
+              onSubmit={(respuesta) => handleSubmit({ respuesta })}
+            />
+          )}
 
           {errorMessage && (
             <p role="alert" className="mt-3 text-sm text-red-500">
               {errorMessage}
             </p>
           )}
-
-          <button
-            type="button"
-            onClick={handleSubmit}
-            disabled={!answer || isSending}
-            className="w-full min-h-11 mt-4 px-4 py-2 rounded-xl shadow-md bg-primary text-white text-sm font-medium disabled:opacity-60"
-          >
-            {isSending ? "Revisando tu ubicación..." : "Registrar mi visita"}
-          </button>
 
           <p className="flex items-start gap-2 mt-3 text-xs text-gray-500">
             <LuMapPin className="shrink-0 mt-0.5" />
@@ -213,9 +262,12 @@ function VisitSheet({
         </div>
       ) : (
         <VisitMethods
+          hasPromotions={hasPromotions}
+          hasQuestion={!!methods.pregunta}
+          hasQr={methods.tiene_qr}
           esPremium={esPremium}
           onRedeem={onRedeem}
-          onAnswer={() => setIsAnswering(true)}
+          onSelect={setMethod}
         />
       )}
     </SheetOverlay>

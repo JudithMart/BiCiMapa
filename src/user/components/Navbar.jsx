@@ -1,5 +1,6 @@
 // src/user/components/Navbar.jsx
-import { Heart, Home, LocateFixed, Ticket, User } from "lucide-react";
+import { Heart, Home, LocateFixed, Ticket } from "lucide-react";
+import { LuStamp } from "react-icons/lu";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 
@@ -11,7 +12,7 @@ const tabs = [
   { id: "cerca", label: "Cerca de ti", icon: LocateFixed },
   { id: "explorar", label: "Explorar", icon: Home },
   { id: "promociones", label: "Promociones", icon: Ticket },
-  { id: "perfil", label: "Perfil", icon: User },
+  { id: "pasaporte", label: "Pasaporte", icon: LuStamp },
 ];
 
 // Sección a la que pertenece la pantalla actual
@@ -26,10 +27,7 @@ const getActiveTabId = ({ pathname, state }) => {
   ) {
     return "promociones";
   }
-  // El pasaporte se abre desde el perfil
-  if (pathname.startsWith("/perfil") || pathname === "/pasaporte") {
-    return "perfil";
-  }
+  if (pathname === "/pasaporte") return "pasaporte";
 
   return null;
 };
@@ -69,8 +67,8 @@ function NotchedBackground({ index }) {
 }
 
 // Barra inferior de la app. El círculo marca la sección activa. El administrador usa su propio panel
-function Navbar({ onPerfilClick }) {
-  const { userAuth, isAdmin } = useAuth();
+function Navbar() {
+  const { isAdmin } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const { pathname } = location;
@@ -78,7 +76,7 @@ function Navbar({ onPerfilClick }) {
   if (isAdmin) return null;
 
   const activeTabId = getActiveTabId(location);
-  // -1 en las pantallas que no son de una sección, como los avisos legales
+  // -1 en las pantallas que no son de una sección, como el perfil
   const activeIndex = tabs.findIndex(({ id }) => id === activeTabId);
 
   const handleTabClick = {
@@ -90,7 +88,7 @@ function Navbar({ onPerfilClick }) {
       }),
     explorar: () => navigate(pathname === "/" ? "/mapa?goto=allende" : "/"),
     promociones: () => navigate("/promociones"),
-    perfil: () => (userAuth ? navigate("/perfil") : onPerfilClick()),
+    pasaporte: () => navigate("/pasaporte"),
   };
 
   return (

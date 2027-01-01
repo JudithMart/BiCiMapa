@@ -4,7 +4,6 @@ import { IoLogOutOutline } from "react-icons/io5";
 import { useAuth } from "../../context/AuthContext";
 import { logoutUser } from "../../services/auth.service";
 import LegalLink from "../../shared/components/LegalLink";
-import PassportBanner from "./passport/PassportBanner";
 import PremiumStatus from "./profile/PremiumStatus";
 import ProfileChallenges from "./profile/ProfileChallenges";
 import ProfileTabs from "./profile/ProfileTabs";
@@ -20,7 +19,6 @@ function ProfileC({
   hasError,
   retos,
   lugares,
-  passports,
 }) {
   const navigate = useNavigate();
   const { setUserAuth, setUserData } = useAuth();
@@ -75,13 +73,6 @@ function ProfileC({
             fechaExpiracion={fecha_expiracion}
             onGoToBicitas={() => navigate("/mapa?goto=allende")}
           />
-
-          {passports.length > 0 && (
-            <PassportBanner
-              passports={passports}
-              onOpen={() => navigate("/pasaporte")}
-            />
-          )}
 
           {isLoading && (
             <p className="mt-6 text-center text-sm text-gray-500">

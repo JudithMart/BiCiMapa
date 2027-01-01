@@ -1,13 +1,19 @@
 import React from "react";
 import ValidationC from "../components/ValidationC";
-import { useParams, useLocation } from "react-router-dom";
+import { Navigate, useParams, useLocation } from "react-router-dom";
+import { useAuth } from "../../context/AuthContext";
 
+// Canjear una promoción. Sin Premium regresa a la lista, donde se ven con candado
 function Validation() {
+  const { userData } = useAuth();
   const { promocionId } = useParams();
   const location = useLocation();
 
   const { nombreLugar, descripcion, descuento, imagenLugar } =
     location.state || {};
+
+  if (!userData?.es_premium) return <Navigate to="/promociones" replace />;
+
   return (
     <>
     

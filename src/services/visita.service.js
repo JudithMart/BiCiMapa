@@ -8,6 +8,7 @@ export const getVisitedLugares = async (userId) => {
     .select(
       `
       id_lugar,
+      id_reto,
       fecha_visita,
       id_promocion,
       fecha_promocion,
@@ -22,18 +23,19 @@ export const getVisitedLugares = async (userId) => {
     .eq("verificado", true);
 };
 
-// Pregunta de un lugar, sin su respuesta. Es null si no tiene
-export const getPreguntaLugar = async (idLugar) => {
+// Cómo se puede registrar la visita a un lugar: { pregunta, opciones, tiene_qr },
+// sin la respuesta. Es null si no tiene pregunta ni QR
+export const getFormasDeVisita = async (idLugar) => {
   const { data, error } = await supabase
-    .rpc("obtener_pregunta_lugar", { p_id_lugar: idLugar })
+    .rpc("formas_de_visita", { p_id_lugar: idLugar })
     .maybeSingle();
 
-  return { pregunta: data, error };
+  return { formas: data, error };
 };
 
-// Ids de los lugares donde se puede registrar la visita con una pregunta
-export const getLugaresConPregunta = async () => {
-  const { data, error } = await supabase.rpc("lugares_con_pregunta");
+// Ids de los lugares donde se puede registrar la visita con una pregunta o su QR
+export const getLugaresConRegistro = async () => {
+  const { data, error } = await supabase.rpc("lugares_con_registro");
 
   return { ids: data || [], error };
 };
@@ -78,11 +80,20 @@ export const registrarVisitaPregunta = ({ idLugar, respuesta }) =>
     p_respuesta: respuesta,
   });
 
-// Visita de alguien sin cuenta. Devuelve el código para recuperarla después
-export const registrarVisitaSinCuenta = ({ idLugar, respuesta }) =>
+// Visita con el código del QR del lugar
+export const registrarVisitaQR = ({ idLugar, token }) =>
+  registrarVisita("registrar_visita_qr", {
+    p_id_lugar: idLugar,
+    p_token: token,
+  });
+
+// Visita de alguien sin cuenta, con la respuesta o con el código del QR.
+// Devuelve el código para recuperarla después
+export const registrarVisitaSinCuenta = ({ idLugar, respuesta, token }) =>
   registrarVisita("registrar_visita_sin_cuenta", {
     p_id_lugar: idLugar,
     p_respuesta: respuesta,
+    p_token: token,
   });
 
 // Pasa a la cuenta que inició sesión una visita registrada sin cuenta

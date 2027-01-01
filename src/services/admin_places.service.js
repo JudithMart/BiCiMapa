@@ -5,7 +5,7 @@ import { supabase } from "../lib/supabase";
 export const getAllPlaces = async () => {
   const { data, error } = await supabase
     .from("lugar")
-    .select("*, tipo(*), promocion(*), pregunta_lugar(*)")
+    .select("*, tipo(*), promocion(*), pregunta_lugar(*), token_lugar(*)")
     .order("created_at", { ascending: false });
 
   return { data, error };
@@ -114,4 +114,38 @@ export const uploadPlaceImage = async (file) => {
     .getPublicUrl(fileName);
 
   return data.publicUrl;
+};
+
+// QR DE VISITA
+// Registra visitas sin promoción ni Premium. Es un token con este método
+const METODO_VISITA = "visita";
+
+// Código activo del QR de visita de un lugar, de los que trae getAllPlaces
+export const getVisitToken = ({ token_lugar }) =>
+  token_lugar.find(({ activo, metodo }) => activo && metodo === METODO_VISITA);
+
+export const deactivateVisitToken = async (idLugar) => {
+  return await supabase
+    .from("token_lugar")
+    .update({ activo: false })
+    .eq("id_lugar", idLugar)
+    .eq("metodo", METODO_VISITA)
+    .eq("activo", true);
+};
+
+// Crea el código del QR de visita. El anterior deja de funcionar
+export const createVisitToken = async (idLugar) => {
+  const { error } = await deactivateVisitToken(idLugar);
+
+  if (error) return { data: null, error };
+
+  return await supabase
+    .from("token_lugar")
+    .insert({
+      id_lugar: idLugar,
+      token: crypto.randomUUID().replace(/-/g, "").slice(0, 12),
+      metodo: METODO_VISITA,
+    })
+    .select()
+    .single();
 };

@@ -4,8 +4,8 @@
  */
 
 import { supabase } from "../lib/supabase";
-import { parseDbDate, toLocalDay } from "../lib/fechas";
 import { getAllRows } from "../lib/getAllRows";
+import { getVisitasDelReto } from "./reto.service";
 
 export const getPremiumHistoryCount = async (userId) => {
   const { count, error } = await supabase
@@ -61,7 +61,7 @@ export const getPremiumUsersReport = async () => {
     getAllRows(() =>
       supabase
         .from("visita")
-        .select("id_usuario,id_lugar,fecha_visita")
+        .select("id_usuario,id_lugar,id_reto")
         .eq("verificado", true),
     ),
   ]);
@@ -88,13 +88,9 @@ export const getPremiumUsersReport = async () => {
         .filter((r) => r.id_reto === reto.id)
         .map((r) => r.id_lugar);
 
-      // Se compara por día para incluir completo el último día del reto
-      const visitasUsuario = visitas.filter((v) => {
-        if (v.id_usuario !== u.id) return false;
-
-        const dia = toLocalDay(parseDbDate(v.fecha_visita));
-        return dia >= reto.fecha_inicio && dia <= reto.fecha_fin;
-      });
+      const visitasUsuario = getVisitasDelReto(visitas, reto).filter(
+        (v) => v.id_usuario === u.id,
+      );
 
       const lugaresVisitados = [
         ...new Set(

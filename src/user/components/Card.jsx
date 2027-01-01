@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 
-import { LuCheck, LuFlag, LuMapPinCheck, LuSearch, LuStamp } from "react-icons/lu";
+import { LuCheck, LuClock, LuFlag, LuMapPinCheck, LuSearch, LuStamp } from "react-icons/lu";
 import { TbLock } from "react-icons/tb";
 import { ChevronDown, ChevronRight, Ticket } from "lucide-react";
 import SwipeSheet from "../../shared/components/SwipeSheet";
@@ -9,6 +9,7 @@ import ChallengeInfo from "./ChallengeInfo";
 import ExperienceTag from "./ExperienceTag";
 import PlaceListItem from "./map/PlaceListItem";
 import PassportInfo from "./passport/PassportInfo";
+import SocialLink from "./SocialLink";
 import PromotionBox from "./PromotionBox";
 import TravelModeSelector from "./TravelModeSelector";
 import { cardBackground, sandButtonClass } from "../../config/cardStyles";
@@ -18,9 +19,11 @@ import { FaHeart } from "react-icons/fa6";
 import { addFavorito, removeFavorito } from "../../services/lugar.service";
 import { CiShare2 } from "react-icons/ci";
 import { showMessage } from "../../lib/dialogs";
+import { countsForChallenge } from "../utils/challengeStatus";
 
 // Tarjeta de un lugar. Al deslizarla hacia arriba muestra la descripción,
-// la pista, las experiencias, el reto, el pasaporte y el siguiente lugar.
+// el horario, la red social, la pista, las experiencias, el reto, el pasaporte y
+// el siguiente lugar.
 // minutes: { bici, pie }, tiempo aproximado para llegar.
 // visitStatus: lo que ya hizo aquí en 24 horas, ver getVisitStatus
 // stamps: pasaportes vigentes donde participa, ver getPlaceStamps
@@ -30,6 +33,8 @@ function Card({
   slogan,
   tipo,
   descripcion,
+  horario,
+  redSocial,
   pista,
   experiencias = [],
   nextPlace,
@@ -129,6 +134,8 @@ function Card({
   const otrasPromociones = promociones.slice(1);
   const tieneDetalles = !!(
     descripcion ||
+    horario ||
+    redSocial ||
     pista ||
     reto ||
     stamps.length ||
@@ -292,7 +299,7 @@ function Card({
             </p>
           )}
 
-          {/* REGISTRAR VISITA: solo si el lugar tiene una pregunta */}
+          {/* REGISTRAR VISITA: solo si el lugar tiene una pregunta o su QR */}
           {onRegisterVisit && !visitStatus.isVisited && (
             <button
               type="button"
@@ -340,6 +347,20 @@ function Card({
                 </section>
               )}
 
+              {horario && (
+                <section className="mt-5">
+                  <h3 className="text-texto font-semibold text-base">
+                    Horario
+                  </h3>
+                  <p className="mt-1 flex gap-2 text-gray-600 text-base leading-snug whitespace-pre-line">
+                    <LuClock className="shrink-0 mt-1 text-primary" />
+                    {horario}
+                  </p>
+                </section>
+              )}
+
+              {redSocial && <SocialLink url={redSocial} />}
+
               {pista && (
                 <section className="mt-5">
                   <h3 className="text-texto font-semibold text-base">
@@ -381,6 +402,7 @@ function Card({
                 <PassportInfo
                   stamps={stamps}
                   accionSello={accionSello}
+                  countsForChallenge={countsForChallenge(reto, id_lugar)}
                   onOpen={() => navigate("/pasaporte")}
                 />
               )}

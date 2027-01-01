@@ -87,7 +87,7 @@ export const getChallengeProgress = async () => {
   const { data: visitas, error: visitasError } = await getAllRows(() =>
     supabase
       .from("visita")
-      .select("id_usuario,id_lugar,fecha_visita")
+      .select("id_usuario,id_lugar,id_reto")
       .eq("verificado", true),
   );
 

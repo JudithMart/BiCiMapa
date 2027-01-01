@@ -6,6 +6,8 @@ import PlaceForm from "../Form/PlaceForm";
 import Search from "../Search";
 import AdminTable from "../AdminTable";
 import { IoMdAddCircleOutline } from "react-icons/io";
+import { IoQrCodeOutline } from "react-icons/io5";
+import VisitQrModal from "./VisitQrModal";
 import { createUniqueSlug } from "../../utils/slug";
 import { toSavedQuestion, toVisitForm } from "../../utils/visitQuestion";
 import { useExperiencias } from "../../../shared/hooks/useExperiencias";
@@ -17,8 +19,10 @@ import {
   deletePlace,
   createPlace,
   savePlaceQuestion,
+  getVisitToken,
 } from "../../../services/admin_places.service";
 import { askConfirmation, showMessage } from "../../../lib/dialogs";
+import { isSecureUrl } from "../../../lib/redSocial";
 import { isValidVisitMinutes, parseVisitMinutes } from "../../../lib/visitTime";
 
 // Distancia inicial, en metros, para validar una visita
@@ -28,6 +32,8 @@ function AdminPlace({ lugares }) {
   const [selectedPlace, setSelectedPlace] = useState(null);
   const [openModal, setOpenModal] = useState(false);
   const [search, setSearch] = useState("");
+  // Lugar del que se está viendo el QR de visita
+  const [qrPlace, setQrPlace] = useState(null);
   // Las ligadas a una ruta toman sus lugares de ella: se cambian en Rutas
   const experiencias = useExperiencias().filter(({ ruta }) => !ruta);
 
@@ -48,6 +54,8 @@ function AdminPlace({ lugares }) {
     radio_visita: RADIO_VISITA,
     minutos_visita: "",
     visita: toVisitForm(null),
+    horario: "",
+    red_social: "",
   });
 
   const handleEdit = (place) => {
@@ -72,6 +80,8 @@ function AdminPlace({ lugares }) {
       radio_visita: place.radio_visita ?? RADIO_VISITA,
       minutos_visita: place.minutos_visita ?? "",
       visita: toVisitForm(place.pregunta_lugar),
+      horario: place.horario || "",
+      red_social: place.red_social || "",
     });
     setOpenModal(true);
   };
@@ -110,6 +120,14 @@ function AdminPlace({ lugares }) {
     }
 
     values.id_siguiente_lugar = form.id_siguiente_lugar || null;
+
+    values.horario = form.horario?.trim() || null;
+    values.red_social = form.red_social?.trim() || null;
+
+    if (values.red_social && !isSecureUrl(values.red_social)) {
+      await showMessage("El enlace de la red social debe empezar con https://");
+      return;
+    }
 
     // subir imagen
     if (form.imagen) {
@@ -279,6 +297,22 @@ function AdminPlace({ lugares }) {
       ),
     },
     {
+      header: "QR de visita",
+      accessor: "qr",
+      render: (place) => (
+        <button
+          type="button"
+          onClick={() => setQrPlace(place)}
+          aria-label={`QR de visita de ${place.nombre}`}
+          className={`text-3xl ${
+            getVisitToken(place) ? "text-primary" : "text-gray-400"
+          }`}
+        >
+          <IoQrCodeOutline />
+        </button>
+      ),
+    },
+    {
       header: "Estado",
       accessor: "activo",
       render: (place) => (
@@ -339,6 +373,8 @@ function AdminPlace({ lugares }) {
                 radio_visita: RADIO_VISITA,
                 minutos_visita: "",
                 visita: toVisitForm(null),
+                horario: "",
+                red_social: "",
               });
 
               setOpenModal(true);
@@ -355,6 +391,9 @@ function AdminPlace({ lugares }) {
           onPremiumToggle={(place) => handleConvenio(place)}
         />
       </div>
+      {qrPlace && (
+        <VisitQrModal place={qrPlace} onClose={() => setQrPlace(null)} />
+      )}
       <AdminFormModal
         open={openModal}
         user={selectedPlace}

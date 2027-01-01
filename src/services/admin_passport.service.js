@@ -1,6 +1,7 @@
 // src/services/admin_passport.service.js
 import { supabase } from "../lib/supabase";
 import { getAllRows } from "../lib/getAllRows";
+import { isPremiumActive } from "./user_premium.service";
 
 // CRUD PASAPORTES
 export const getAllPassports = async () => {
@@ -46,16 +47,44 @@ export const deletePassport = async (id) => {
   return { error };
 };
 
-// Recompensas ganadas que se entregan en BiCitas
-export const getEarnedRewards = () =>
-  getAllRows(() =>
+// Recompensas ganadas que se entregan en BiCitas. puedeRecibirla: la persona
+// tiene Premium activo
+export const getEarnedRewards = async () => {
+  const { data, error } = await getAllRows(() =>
     supabase
       .from("usuario_recompensa")
-      .select("*, usuario(nombre, email), pasaporte(nombre)")
+      .select(
+        "*, usuario(nombre, email, es_premium, fecha_expiracion), pasaporte(nombre)",
+      )
       .eq("se_entrega", true),
   );
 
-// Marca una recompensa como entregada. Falla si ya se había entregado
+  return {
+    data: data?.map((item) => ({
+      ...item,
+      puedeRecibirla: isPremiumActive(
+        item.usuario?.es_premium,
+        item.usuario?.fecha_expiracion,
+      ),
+    })),
+    error,
+  };
+};
+
+// Todos los sellos ganados, con la persona que los ganó
+export const getAllStamps = () =>
+  getAllRows(
+    () =>
+      supabase
+        .from("usuario_sello")
+        .select(
+          "id_usuario, id_pasaporte, id_lugar, fecha, usuario(nombre, email)",
+        ),
+    ["id_usuario", "id_pasaporte", "id_lugar"],
+  );
+
+// Marca una recompensa como entregada. Falla si ya se había entregado o si la
+// persona no tiene Premium activo
 export const deliverReward = async (id) => {
   const { data, error } = await supabase
     .from("usuario_recompensa")

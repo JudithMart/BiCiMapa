@@ -1,6 +1,7 @@
 // src/admin/components/Passport/EarnedRewards.jsx
 import { useState } from "react";
 import { LuSearch } from "react-icons/lu";
+import { TbLock } from "react-icons/tb";
 import { askConfirmation, showMessage } from "../../../lib/dialogs";
 import { parseDbDate } from "../../../lib/fechas";
 import { matchesSearch } from "../../../lib/texto";
@@ -13,7 +14,8 @@ const formatDay = (fecha) =>
     year: "numeric",
   });
 
-// Recompensas que ya ganaron los usuarios, para marcarlas al entregarlas
+// Recompensas que ya ganaron los usuarios, para marcarlas al entregarlas. Solo
+// se entregan a quien tiene Premium activo
 function EarnedRewards({ recompensas: iniciales }) {
   const [recompensas, setRecompensas] = useState(iniciales);
   const [search, setSearch] = useState("");
@@ -45,7 +47,7 @@ function EarnedRewards({ recompensas: iniciales }) {
     if (error) {
       console.error(error);
       await showMessage(
-        "No se pudo marcar. Recarga la página para ver si ya se había entregado.",
+        "No se pudo marcar. Recarga la página: puede que ya se haya entregado o que su Premium haya terminado.",
       );
       return;
     }
@@ -63,7 +65,8 @@ function EarnedRewards({ recompensas: iniciales }) {
             Recompensas por entregar ({pendientes})
           </h2>
           <p className="text-xs text-gray-600">
-            Márcalas al entregarlas: cada una se recibe una sola vez.
+            Márcalas al entregarlas: cada una se recibe una sola vez y solo con
+            Premium activo.
           </p>
         </div>
 
@@ -120,6 +123,11 @@ function EarnedRewards({ recompensas: iniciales }) {
               {item.fecha_entregada ? (
                 <span className="shrink-0 text-xs text-gray-500">
                   Entregada el {formatDay(item.fecha_entregada)}
+                </span>
+              ) : !item.puedeRecibirla ? (
+                <span className="flex items-center gap-1 shrink-0 text-xs text-gray-500">
+                  <TbLock className="text-base" />
+                  Sin Premium activo
                 </span>
               ) : (
                 <button

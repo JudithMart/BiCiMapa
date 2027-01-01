@@ -1,9 +1,11 @@
 import React from "react";
+import { Link } from "react-router-dom";
 import ScreenHeader from "./ScreenHeader";
 import BoxCuopon from "./BoxCuopon";
 
-// Promociones de un lugar. isRedeemed: ya canjeó una en las últimas 24 horas
-function CouponsC({ promociones, isRedeemed }) {
+// Promociones de un lugar. Solo se canjean con Premium.
+// isRedeemed: ya canjeó una en las últimas 24 horas
+function CouponsC({ promociones, es_premium, isRedeemed }) {
   return (
     <div
       className="flex flex-col h-dvh bg-cover bg-center"
@@ -18,7 +20,18 @@ function CouponsC({ promociones, isRedeemed }) {
       </p>
       {/* LISTA */}
       <div className="flex-1 overflow-y-auto px-3 py-5 mt-2 pb-24">
-        {isRedeemed && (
+        {!es_premium && (
+          <p className="mb-3 px-4 py-2 rounded-xl bg-secundary text-primary text-sm text-center">
+            Solo se canjean con Premium. Actívalo en BiCitas.
+            <Link
+              to="/mapa?goto=allende"
+              className="flex items-center justify-center min-h-11 font-semibold underline"
+            >
+              Ir a BiCitas
+            </Link>
+          </p>
+        )}
+        {es_premium && isRedeemed && (
           <p className="mb-3 px-4 py-2 rounded-xl bg-secundary text-primary text-sm text-center">
             Ya canjeaste una promoción aquí. Podrás canjear otra 24 horas
             después.
@@ -30,7 +43,7 @@ function CouponsC({ promociones, isRedeemed }) {
               <BoxCuopon
                 key={promocion.id}
                 id={promocion.id}
-                disabled={isRedeemed}
+                disabled={!es_premium || isRedeemed}
                 nombre={promocion.lugar?.nombre || "Promoción sin nombre"}
                 imagen_lugar={promocion.lugar?.imagen_url || "/Tipos/sinTipo/lugarMorelia.jpg"}
                 descripcion={promocion.descripcion || "Sin descripción"}

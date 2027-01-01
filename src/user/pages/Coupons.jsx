@@ -50,6 +50,7 @@ function Coupons() {
     <>
       <CouponsC
         promociones={promociones}
+        es_premium={userData?.es_premium}
         isRedeemed={
           getVisitStatus(visitas, promociones[0]?.lugar?.id).isRedeemed
         }

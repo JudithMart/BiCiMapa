@@ -59,7 +59,7 @@ function QRScanner({ onScanSuccess }) {
     <div className="flex flex-col items-center">
       <div
         id="reader"
-        className="overflow-hidden rounded-[28px]"
+        className={`overflow-hidden rounded-[28px] ${errorCamara ? "hidden" : ""}`}
         style={{
           width: "240px",
           height: "240px",

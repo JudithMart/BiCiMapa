@@ -19,7 +19,7 @@ function ReactivatePremium({ vecesPremium, onGoToBicitas, children }) {
       <p className="mt-2 text-sm text-texto leading-relaxed">
         Ven a <span className="text-primary font-semibold">BiCitas</span> para
         reactivarlo y volver a usar tu pasaporte, retos, visitas y
-        promociones. Tu avance sigue guardado.
+        promociones. Tu avance y tus recompensas siguen guardados.
       </p>
       {vecesPremium > 0 && (
         <p className="mt-3 text-sm font-medium text-primary">

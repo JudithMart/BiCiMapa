@@ -6,7 +6,7 @@ import ProgressBar from "../ProgressBar";
 import RewardLabel from "./RewardLabel";
 
 // Colección del pasaporte: sus sellos, el avance y lo que se gana
-function PassportCollection({ coleccion, onOpenPlace }) {
+function PassportCollection({ coleccion, esPremium, onOpenPlace }) {
   const {
     nombre,
     experiencia,
@@ -16,6 +16,7 @@ function PassportCollection({ coleccion, onOpenPlace }) {
     total,
     completa,
     recompensa,
+    recompensa_se_entrega,
   } = coleccion;
 
   return (
@@ -63,7 +64,11 @@ function PassportCollection({ coleccion, onOpenPlace }) {
       )}
 
       {recompensa && (
-        <RewardLabel recompensa={recompensa} isEarned={completa} />
+        <RewardLabel
+          recompensa={recompensa}
+          isEarned={completa}
+          needsPremium={recompensa_se_entrega && !esPremium}
+        />
       )}
     </article>
   );

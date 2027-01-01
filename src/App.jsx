@@ -12,6 +12,7 @@ import PromotionsList from "./user/pages/PromotionsList";
 import { BrowserRouter, Navigate, Routes, Route } from "react-router-dom";
 import { useState } from "react";
 import { useAuth } from "./context/AuthContext";
+import { LoginModalContext } from "./context/loginModalContext";
 import Validation from "./user/pages/Validation";
 import Favorites from "./user/pages/Favorites";
 import Passport from "./user/pages/Passport";
@@ -72,8 +73,8 @@ function App() {
       {loading ? (
         <ProtectedRoute />
       ) : (
-        <>
-          <Navbar onPerfilClick={handleShowLogin} />
+        <LoginModalContext.Provider value={handleShowLogin}>
+          <Navbar />
           <Routes>
             <Route
               path="/"
@@ -241,7 +242,7 @@ function App() {
             </Route>
 
           </Routes>
-        </>
+        </LoginModalContext.Provider>
       )}
       {showLogin && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-end justify-center">

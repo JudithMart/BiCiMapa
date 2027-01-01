@@ -1,13 +1,16 @@
 import { IoClose } from "react-icons/io5";
 
 // Forma en que se registró una visita
-const METODOS = { pregunta: "Pregunta", qr: "Promoción" };
+const METODOS = { pregunta: "Pregunta", qr: "Promoción", codigo: "QR de visita" };
 
-// Quien respondió la pregunta pudo canjear después una promoción
-const getMetodo = ({ ultimo_metodo, ultima_con_promocion }) =>
-  ultimo_metodo === "pregunta" && ultima_con_promocion
-    ? "Pregunta y promoción"
-    : METODOS[ultimo_metodo] || "Código";
+// Quien usó la pregunta o el QR pudo canjear después una promoción
+const getMetodo = ({ ultimo_metodo, ultima_con_promocion }) => {
+  const metodo = METODOS[ultimo_metodo] || "Código";
+
+  return ultimo_metodo !== "qr" && ultima_con_promocion
+    ? `${metodo} y promoción`
+    : metodo;
+};
 
 
 function UserVisit({ user, visits, loading, error, onClose }) {

@@ -2,6 +2,7 @@ import React, { useRef, useState } from "react";
 import QRScanner from "./QRScanner";
 import { QrCode } from "lucide-react";
 import { registrarVisitaPromocion } from "../../services/visita.service";
+import { getQrCode } from "../../lib/visitaQr";
 import { useNavigate } from "react-router-dom";
 
 
@@ -41,7 +42,7 @@ function ValidationC({
 
     validandoRef.current = true;
 
-    const token = texto.trim();
+    const token = getQrCode(texto);
     if (!token) return mostrarMensaje("Ingresa un token", "error");
 
     setRevisando(true);

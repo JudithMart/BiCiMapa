@@ -24,6 +24,7 @@ import {
 import { getNovedadActiva } from "../../../services/new_features.service";
 
 import PlaceListItem from "./PlaceListItem";
+import ProfileButton from "../ProfileButton";
 import FilterBar from "./FilterBar";
 import NearbyPlaces from "./NearbyPlaces";
 import PlacesSheet from "./PlacesSheet";
@@ -46,7 +47,7 @@ import { usePassports } from "../../hooks/usePassports";
 import { useActivePlan } from "../../hooks/useActivePlan";
 import { usePlanner } from "../../hooks/usePlanner";
 import { useNearbyVisit } from "../../hooks/useNearbyVisit";
-import { usePlaceQuestion } from "../../hooks/usePlaceQuestion";
+import { useVisitMethods } from "../../hooks/useVisitMethods";
 import { getVisitStatus } from "../../utils/visitStatus";
 import { useTravelMode } from "../../hooks/useTravelMode";
 import { useBicitasPerfil } from "../../hooks/useBicitasPerfil";
@@ -158,7 +159,7 @@ function MapView({ onLoginClick, onRegisterClick }) {
   const premiumVencido = !!userData?.premium_vencido;
   const reto = premiumVencido ? null : retoDelMes;
   const { passports, refreshStamps } = usePassports(userData?.id);
-  const placeQuestion = usePlaceQuestion(
+  const placeVisitMethods = useVisitMethods(
     premiumVencido ? null : selectedPlace?.id,
   );
   const { nearbyPlace, closeNearby } = useNearbyVisit({
@@ -168,12 +169,12 @@ function MapView({ onLoginClick, onRegisterClick }) {
   });
   // Solo hay un aviso a la vez, y el de llegada va primero
   const noticePlace = arrivedPlace ?? nearbyPlace;
-  const noticeQuestion = usePlaceQuestion(
+  const noticeVisitMethods = useVisitMethods(
     premiumVencido ? null : noticePlace?.id,
   );
   // Si ya registró su visita, el aviso de llegada no la vuelve a pedir
   const canRegisterNotice =
-    !!noticeQuestion && !getVisitStatus(visitas, noticePlace?.id).isVisited;
+    !!noticeVisitMethods && !getVisitStatus(visitas, noticePlace?.id).isVisited;
   // Planes: las recomendaciones y el que la persona está siguiendo
   const [showPlans, setShowPlans] = useState(false);
   const planner = usePlanner({
@@ -218,7 +219,7 @@ function MapView({ onLoginClick, onRegisterClick }) {
     setShowBicitasCard(false);
     setReactivationClosed(false);
   };
-  // Lugar y pregunta de la visita que se está registrando
+  // Visita que se está registrando: { place, methods, qrCode }
   const [visitToRegister, setVisitToRegister] = useState(null);
   // El perfil abre el reto con /mapa?reto=1
   const [showChallenge, setShowChallenge] = useState(() =>
@@ -400,9 +401,9 @@ function MapView({ onLoginClick, onRegisterClick }) {
     });
   };
 
-  // Abre la pregunta de un lugar para registrar la visita
+  // Abre el registro de la visita a un lugar. qrCode: si ya se leyó su QR.
   // Sin cuenta se puede registrar una; para las demás hay que crearla
-  const handleRegisterVisit = async (place, question) => {
+  const handleRegisterVisit = async (place, methods, qrCode) => {
     if (!userData?.id && getPendingVisitCode()) {
       const quiereCuenta = await askConfirmation(
         "Ya tienes una visita guardada. Crea tu cuenta para conservarla y registrar más.",
@@ -414,10 +415,21 @@ function MapView({ onLoginClick, onRegisterClick }) {
     }
 
     closeNearby(place.id);
-    setVisitToRegister({ place, question });
+    setVisitToRegister({ place, methods, qrCode });
     setSelectedPlace(null);
     setArrivedPlace(null);
   };
+
+  // Abre el registro al leer el QR de visita con la cámara del celular
+  const openScannedVisitRef = useRef(null);
+
+  useEffect(() => {
+    openScannedVisitRef.current = (place, qrCode) => {
+      // Sin el código en la dirección, recargar no vuelve a abrir el registro
+      navigate("/mapa", { replace: true });
+      handleRegisterVisit(place, null, qrCode);
+    };
+  });
 
   const handleDrawRoute = async (place, mode = travelMode) => {
     if (!userLocationRef.current || !mapRef.current) {
@@ -885,10 +897,19 @@ function MapView({ onLoginClick, onRegisterClick }) {
 
     const place = places.find((p) => p.slug === slug);
 
-    if (!place) return;
+    if (!place) {
+      if (params.has("qr")) {
+        showMessage("Este lugar no está disponible en el mapa por ahora.");
+      }
+      return;
+    }
 
     const timeoutId = window.setTimeout(() => {
-      setSelectedPlace(place);
+      const qrCode = params.get("qr");
+
+      // Con el QR de visita se abre el registro en lugar de la tarjeta
+      if (qrCode) openScannedVisitRef.current(place, qrCode);
+      else setSelectedPlace(place);
 
       if (mapRef.current) {
         mapRef.current.flyTo({
@@ -931,6 +952,7 @@ function MapView({ onLoginClick, onRegisterClick }) {
     !!novedades &&
     !showReactivation &&
     !selectedPlace &&
+    !visitToRegister &&
     !showNearby;
 
   // Al abrir "Cerca de ti" se cierran las tarjetas, para que no lo tapen
@@ -977,28 +999,30 @@ function MapView({ onLoginClick, onRegisterClick }) {
     <>
       {/* BUSCADOR */}
 
-      <div className="fixed top-10 left-4 right-4 z-50 flex justify-center">
-        <div className="w-full max-w-xl">
-          <div className=" flex items-center bg-white/95 backdrop-blur-md rounded-full px-5 py-3 shadow-xl">
-            <Search className="shrink-0 w-5 h-5 text-gray-400 min-[360px]:ml-2" />
+      <div className="fixed top-10 left-3 right-3 min-[390px]:left-4 min-[390px]:right-4 z-50 flex justify-center">
+        <div className="flex items-center gap-2 w-full max-w-xl">
+          <div className="flex items-center flex-1 min-w-0 bg-white/95 backdrop-blur-md rounded-full pl-4 pr-2 py-2 shadow-xl">
+            {/* En los celulares más chicos no cabe el ícono */}
+            <Search className="hidden min-[350px]:block shrink-0 w-5 h-5 mr-2 text-gray-400" />
 
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Explora Morelia..."
-              className="ml-3 flex-1 min-w-0 outline-none bg-transparent"
+              className="flex-1 min-w-0 outline-none bg-transparent text-ellipsis"
             />
             <button
               onClick={() => {
                 setSelectedPlace(null);
                 openBicitasCard();
               }}
-              className="ml-3 shrink-0 inline-flex items-center gap-2 rounded-full bg-[#B57A86] px-4 py-2 text-white font-semibold shadow-md shadow-[#B57A86]/25 transition-transform hover:-translate-y-0.5"
+              className="ml-2 shrink-0 inline-flex items-center gap-1.5 min-h-10 rounded-full bg-[#B57A86] px-3 min-[390px]:px-4 py-2 text-white font-semibold shadow-md shadow-[#B57A86]/25 transition-transform hover:-translate-y-0.5"
             >
               <MdDirectionsBike className="h-4 w-4" />
               <p className="text-xs md:text-sm font-normal">BiCitas</p>
             </button>
           </div>
+          <ProfileButton />
         </div>
       </div>
 
@@ -1109,10 +1133,15 @@ function MapView({ onLoginClick, onRegisterClick }) {
       {visitToRegister && (
         <VisitSheet
           place={visitToRegister.place}
-          question={visitToRegister.question}
+          methods={visitToRegister.methods}
+          qrCode={visitToRegister.qrCode}
           reto={
             reto?.lugarIds.includes(visitToRegister.place.id) ? reto : null
           }
+          hasPendingStamp={getPlaceStamps(
+            passports,
+            visitToRegister.place.id,
+          ).some(({ obtenido }) => !obtenido)}
           hasPromotions={
             visitToRegister.place.es_convenio &&
             visitToRegister.place.promocion?.length > 0 &&
@@ -1225,6 +1254,8 @@ function MapView({ onLoginClick, onRegisterClick }) {
                 es_convenio={selectedPlace.es_convenio}
                 direction={selectedPlace.direccion}
                 descripcion={selectedPlace.descripcion}
+                horario={selectedPlace.horario}
+                redSocial={selectedPlace.red_social}
                 pista={selectedPlace.pista}
                 experiencias={experiencias.filter(({ lugarIds }) =>
                   lugarIds.includes(selectedPlace.id),
@@ -1244,8 +1275,8 @@ function MapView({ onLoginClick, onRegisterClick }) {
                 }
                 accionSello={selectedPlace.accion_sello}
                 onRegisterVisit={
-                  placeQuestion &&
-                  (() => handleRegisterVisit(selectedPlace, placeQuestion))
+                  placeVisitMethods &&
+                  (() => handleRegisterVisit(selectedPlace, placeVisitMethods))
                 }
                 visitStatus={getVisitStatus(visitas, selectedPlace.id)}
                 onClose={() => setSelectedPlace(null)}
@@ -1329,7 +1360,7 @@ function MapView({ onLoginClick, onRegisterClick }) {
         isPlanFinished={isPlanStop && isFinished}
         onRegisterVisit={
           canRegisterNotice
-            ? () => handleRegisterVisit(noticePlace, noticeQuestion)
+            ? () => handleRegisterVisit(noticePlace, noticeVisitMethods)
             : undefined
         }
         onDone={closeArrival}

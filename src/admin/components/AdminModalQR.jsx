@@ -24,17 +24,28 @@ const Button = ({ icon, text, color, onClick }) => (
   </button>
 );
 
+// Muestra y descarga el QR de una promoción o el de visita de un lugar.
+// value: lo que guarda el QR; si no viene, es el código del token
+// detalle: texto bajo el nombre. instruccion: la del QR descargado
+// onDeactivate: opcional, para que el código deje de funcionar
 export default function AdminModalQR({
   open,
   token,
-  promotion,
+  value,
+  nombre,
+  detalle,
+  instruccion,
+  archivo = "bicitas",
   onClose,
   onGenerateNew,
+  onDeactivate,
 }) {
   const qrRef = useRef(null);
   const downloadRef = useRef(null);
 
   if (!open || !token) return null;
+
+  const contenidoQR = value ?? token.token;
 
   const handleCopyToken = async () => {
     try {
@@ -56,9 +67,9 @@ export default function AdminModalQR({
 
       const link = document.createElement("a");
 
-      link.download = `${promotion.lugar.nombre
+      link.download = `${nombre
         .replace(/\s+/g, "_")
-        .toLowerCase()}_bicitas.png`;
+        .toLowerCase()}_${archivo}.png`;
 
       link.href = dataUrl;
       link.click();
@@ -91,7 +102,7 @@ export default function AdminModalQR({
             Código QR
           </p>
           <p className="text-primary text-lg font-sans text-center">
-            {promotion.lugar.nombre}
+            {nombre}
           </p>
           <div className="flex justify-end ">
             <Button
@@ -103,11 +114,11 @@ export default function AdminModalQR({
           </div>
 
           <div className="flex  justify-center my-8  bg-white " ref={qrRef}>
-            <QRCode value={token.token} size={220} />
+            <QRCode value={contenidoQR} size={220} />
           </div>
 
           <p className="text-center -translate-y-5 text-primary text-lg font-sans font-semibold">
-            {promotion.descuento}
+            {detalle}
           </p>
 
           <div className="flex flex-col gap-2 mt-2">
@@ -138,6 +149,13 @@ export default function AdminModalQR({
               color="bg-primary text-white hover:bg-primary/80"
               onClick={onGenerateNew}
             />
+            {onDeactivate && (
+              <Button
+                text="Desactivar"
+                color="text-primary hover:text-primary/80"
+                onClick={onDeactivate}
+              />
+            )}
           </div>
         </div>
       </div>
@@ -154,19 +172,19 @@ export default function AdminModalQR({
 
           <div className=" z-10 flex flex-col items-center justify-center h-full">
             <h2 className="text-4xl font-bold text-texto">
-              {promotion.lugar.nombre}
+              {nombre}
             </h2>
 
             <p className="text-2xl text-primary font-semibold mb-8">
-              {promotion.descuento}
+              {detalle}
             </p>
 
             <div className="bg-white p-5 rounded-2xl shadow-xl">
-              <QRCode value={token.token} size={260} />
+              <QRCode value={contenidoQR} size={260} />
             </div>
 
             <p className="mt-6 text-lg font-medium">
-              Escanea para obtener tu promoción
+              {instruccion}
             </p>
           </div>
           <div className="absolute bottom-3  left-0 right-0 flex  items-center justify-center">

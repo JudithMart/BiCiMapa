@@ -15,7 +15,7 @@ function PlaceVisitFields({ form, setForm }) {
     <>
       <FormField
         title="Pregunta para registrar la visita"
-        help="Algo que solo se sepa estando ahí. Si la dejas vacía, el lugar solo registra visitas con sus promociones."
+        help="Algo que solo se sepa estando ahí. Si la dejas vacía, la visita se registra con el QR de visita o con sus promociones."
       >
         <input
           type="text"

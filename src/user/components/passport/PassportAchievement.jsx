@@ -4,8 +4,16 @@ import ProgressBar from "../ProgressBar";
 import RewardLabel from "./RewardLabel";
 
 // Logro del pasaporte, con su avance mientras no se cumple
-function PassportAchievement({ logro }) {
-  const { nombre, descripcion, avance, meta, completado, recompensa } = logro;
+function PassportAchievement({ logro, esPremium }) {
+  const {
+    nombre,
+    descripcion,
+    avance,
+    meta,
+    completado,
+    recompensa,
+    recompensa_se_entrega,
+  } = logro;
 
   return (
     <article className="flex gap-3 p-4 rounded-xl bg-white/95 shadow-md">
@@ -45,7 +53,11 @@ function PassportAchievement({ logro }) {
         )}
 
         {recompensa && (
-          <RewardLabel recompensa={recompensa} isEarned={completado} />
+          <RewardLabel
+            recompensa={recompensa}
+            isEarned={completado}
+            needsPremium={recompensa_se_entrega && !esPremium}
+          />
         )}
       </div>
     </article>

@@ -3,7 +3,7 @@ import { LuGift, LuStamp } from "react-icons/lu";
 
 // Sellos y recompensas que dio la visita que se acaba de registrar.
 // onOpenPassport: sin él no se muestra el botón, como cuando no hay cuenta
-function EarnedStamp({ sellos, recompensas, onOpenPassport }) {
+function EarnedStamp({ sellos, recompensas, esPremium, onOpenPassport }) {
   return (
     <div className="mt-4 px-4 pt-4 pb-1 rounded-xl bg-[#F6B4B7]/20 text-center">
       <span className="inline-flex items-center justify-center w-16 h-16 rounded-full border-4 border-[#F6B4B7] outline outline-1 outline-offset-2 outline-[#F6B4B7] bg-white -rotate-6 text-3xl text-primary">
@@ -27,6 +27,12 @@ function EarnedStamp({ sellos, recompensas, onOpenPassport }) {
           </span>
         </p>
       ))}
+
+      {recompensas.length > 0 && !esPremium && (
+        <p className="mt-2 text-xs text-gray-600 leading-snug">
+          Lo que se entrega en BiCitas se reclama con Premium. Te lo guardamos.
+        </p>
+      )}
 
       {onOpenPassport ? (
         <button
